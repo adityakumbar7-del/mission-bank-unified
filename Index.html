@@ -882,14 +882,94 @@ function openRestorePasteModal() { openBackupFallback('import'); }
 
 function openPdfChoiceModal() { document.getElementById('pdfChoiceUserText').textContent = `User: ${getActiveUserName()}`; document.getElementById('pdfChoiceModal').classList.add('show'); }
 function closePdfChoiceModal() { document.getElementById('pdfChoiceModal').classList.remove('show'); }
-function runPdfChoice(kind) {
-  closePdfChoiceModal();
-  const text = `MISSION BANK 2027 - ${kind.toUpperCase()} REPORT\nUser: ${getActiveUserName()}\nGenerated: ${new Date().toLocaleString()}`;
-  const blob = new Blob([text], { type: 'application/pdf' });
-  const ok = downloadPdfBlob(blob, `${getActiveUserName().replace(/[^a-zA-Z0-9_-]+/g, '_')}_${kind}.pdf`);
-  showStatusPopup(ok ? 'PDF Ready' : 'Preview Ready', ok ? 'Download started.' : 'Use browser print.');
+ function buildPdfReportHtml(kind) {
+  const user = escapeHtml(getActiveUserName());
+  const now = escapeHtml(new Date().toLocaleString());
+  const streakText = escapeHtml(document.getElementById('streakBadge')?.textContent || '0 Days');
+  const targetText = escapeHtml(document.getElementById('targetRangeText')?.textContent || '');
+
+  let trackerSection = '';
+  if (kind === 'tracker' || kind === 'both') {
+    const months = getMonthsForRange();
+    const rows = months.map(mo => {
+      const st = calcStatsForMonth(mo, mo.days);
+      return `<tr>
+        <td>${escapeHtml(mo.name)} ${mo.year}</td>
+        <td>${st.pct}%</td>
+        <td>${fmtHrs(st.hrs.Reasoning)}h</td>
+        <td>${fmtHrs(st.hrs.Maths)}h</td>
+        <td>${fmtHrs(st.hrs.English)}h</td>
+        <td>${fmtHrs(st.hrs.GA)}h</td>
+        <td>${st.totalMocks}</td>
+        <td>${fmtHrs(st.totalHrs)}h</td>
+      </tr>`;
+    }).join('');
+    trackerSection = `
+      <div class="pdf-section">
+        <h2>Study Tracker Summary</h2>
+        <table class="pdf-table">
+          <thead><tr><th>Month</th><th>Done</th><th>Reason</th><th>Maths</th><th>English</th><th>GA</th><th>Mocks</th><th>Total</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="8">No data yet</td></tr>'}</tbody>
+        </table>
+      </div>`;
+  }
+
+  let timerSection = '';
+  if (kind === 'timer' || kind === 'both') {
+    const tRows = timerLogs.slice(0, 50).map(x => `<tr>
+      <td>${escapeHtml(x.date)} ${escapeHtml(x.time)}</td>
+      <td>${escapeHtml(x.mode)}</td>
+      <td>${escapeHtml(x.section)}</td>
+      <td>${fmtClock(x.ms, (x.ms || 0) >= 3600000)}</td>
+    </tr>`).join('');
+    timerSection = `
+      <div class="pdf-section">
+        <h2>Timer Logs</h2>
+        <table class="pdf-table">
+          <thead><tr><th>Date & Time</th><th>Mode</th><th>Section</th><th>Duration</th></tr></thead>
+          <tbody>${tRows || '<tr><td colspan="4">No timer logs yet</td></tr>'}</tbody>
+        </table>
+      </div>`;
+  }
+
+  return `
+    <div id="pdfPrintLayer" style="position:fixed;inset:0;z-index:500;background:#fff;color:#0f172a;padding:18px;overflow:auto;font-family:Arial,sans-serif;">
+      <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px;">
+        <button onclick="window.print()" style="padding:9px 14px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;">Save as PDF / Print</button>
+        <button onclick="closePdfPrintLayer()" style="padding:9px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#0f172a;font-weight:700;cursor:pointer;">Close</button>
+      </div>
+      <h1 style="font-size:20px;margin-bottom:4px;">MISSION BANK 2027 — ${kind.toUpperCase()}</h1>
+      <div style="font-size:12px;color:#475569;margin-bottom:14px;">User: ${user} • ${streakText} • ${targetText} • ${now}</div>
+      ${trackerSection}
+      ${timerSection}
+      <style>
+        .pdf-section { margin-bottom: 18px; }
+        .pdf-section h2 { font-size: 15px; margin-bottom: 8px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
+        .pdf-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        .pdf-table th, .pdf-table td { border: 1px solid #cbd5e1; padding: 6px; text-align: left; }
+        .pdf-table th { background: #f1f5f9; }
+      </style>
+    </div>`;
 }
 
+function closePdfPrintLayer() {
+  const layer = document.getElementById('pdfPrintLayer');
+  if (layer) layer.remove();
+}
+
+function runPdfChoice(kind) {
+  closePdfChoiceModal();
+  closePdfPrintLayer();
+  document.body.insertAdjacentHTML('beforeend', buildPdfReportHtml(kind));
+  setTimeout(() => {
+    try {
+      window.print();
+    } catch (e) {
+      const txt = document.getElementById('pdfPrintLayer')?.innerText || '';
+      downloadPdfBlob(new Blob([txt], { type: 'text/plain' }), `${getActiveUserName()}_${kind}_report.txt`);
+    }
+  }, 150);
+}
 function todayISO() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; }
 function parseISO(iso) { if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null; const [y, m, d] = iso.split('-').map(Number); return { y, m: m - 1, d }; }
 function formatShortDate(iso) { const p = parseISO(iso); return p ? `${p.d} ${SHORT_MONTHS[p.m]} ${p.y}` : ''; }
