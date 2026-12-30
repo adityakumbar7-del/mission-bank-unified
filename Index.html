@@ -957,32 +957,119 @@ function closePdfPrintLayer() {
   if (layer) layer.remove();
 }
 
-window.syncPendingOverlayLogs = function() {
-  if (!(window.Android && typeof window.Android.getPendingOverlayLogs === 'function')) return;
+function runPdfChoice(kind) {
+  closePdfChoiceModal();
+  const userName = (typeof getActiveUserName === 'function' ? getActiveUserName() : '') || 'Aditya';
+  const safeUser = userName.replace(/[^a-zA-Z0-9_-]+/g, '_');
+  const fileName = `${safeUser}_Mission_Bank_2027.pdf`;
+
   try {
-    const raw = window.Android.getPendingOverlayLogs();
-    const incoming = JSON.parse(raw || '[]');
-    if (!Array.isArray(incoming) || !incoming.length) return;
-    const u = getActiveUserName();
-    incoming.forEach(item => {
-      timerLogs.unshift({
-        id: item.id || (Date.now() + Math.random()),
-        user: u,
-        date: item.date || todayKey(),
-        time: item.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        mode: item.mode || 'stopwatch',
-        section: item.section || selectedSection || 'Reasoning',
-        ms: Number(item.ms || 0)
+    let overallR = 0, overallM = 0, overallE = 0, overallGA = 0, overallMocks = 0, completedDays = 0;
+    const monthsOut = [];
+
+    const months = (typeof getMonthsForRange === 'function' ? getMonthsForRange() : []) || [];
+    months.forEach(mo => {
+      const weeksOut = [];
+      let moR = 0, moM = 0, moE = 0, moGA = 0, moMocks = 0;
+
+      const weeks = (typeof getCalendarWeeksFromDays === 'function' ? getCalendarWeeksFromDays(mo.year, mo.id, mo.days) : []) || [];
+      weeks.forEach(wk => {
+        const filledDays = (wk.days || []).filter(d => {
+          const rec = (typeof db !== 'undefined' && db) ? db[dateKeyFromObj(mo, d)] : null;
+          if (!rec) return false;
+          const gaH = typeof getGaHrs === 'function' ? getGaHrs(rec) : 0;
+          const mkT = typeof getMockDayTotal === 'function' ? getMockDayTotal(rec) : 0;
+          return (typeof SUBJECTS !== 'undefined' && SUBJECTS.some(s => rec[s] && (rec[s].status === 'done' || rec[s].status === 'miss'))) || gaH > 0 || mkT > 0;
+        });
+        if (!filledDays.length) return;
+
+        const wSt = typeof calcStatsForMonth === 'function'
+          ? calcStatsForMonth(mo, filledDays)
+          : { hrs: { Reasoning: 0, Maths: 0, English: 0, GA: 0 }, totalHrs: 0, totalMocks: 0, mockCounts: {} };
+
+        const rows = filledDays.map(d => {
+          const rec = db[dateKeyFromObj(mo, d)] || {};
+          const dt = new Date(mo.year, mo.id, d);
+          const dayLabel = (typeof DAY_NAMES !== 'undefined' && DAY_NAMES[dt.getDay()]) ? DAY_NAMES[dt.getDay()] : '';
+          const dayStr = `${d} ${mo.name.slice(0, 3)}${dayLabel ? ` (${dayLabel})` : ''}`;
+          const fmtSub = s => !rec[s] ? '-' : (rec[s].status === 'done' ? `OK (${rec[s].hrs || 0}h)` : 'X');
+          const gaH = typeof getGaHrs === 'function' ? getGaHrs(rec) : 0;
+          const mkT = typeof getMockDayTotal === 'function' ? getMockDayTotal(rec) : 0;
+          const gaMockParts = [];
+          if (gaH > 0) gaMockParts.push(`GA(${gaH}h)`);
+          if (mkT > 0) gaMockParts.push(`Mock(${mkT})`);
+          const dayHrs = (rec.Reasoning?.status === 'done' ? Number(rec.Reasoning.hrs || 0) : 0)
+            + (rec.Maths?.status === 'done' ? Number(rec.Maths.hrs || 0) : 0)
+            + (rec.English?.status === 'done' ? Number(rec.English.hrs || 0) : 0)
+            + gaH;
+          if (typeof isDayFilledForMonth === 'function' && isDayFilledForMonth(mo, d)) completedDays++;
+          const fHrs = typeof fmtHrs === 'function' ? fmtHrs : (n => String(Number(n || 0)));
+          return [dayStr, fmtSub('Reasoning'), fmtSub('Maths'), fmtSub('English'), gaMockParts.join(', ') || '-', `${fHrs(dayHrs)}h`];
+        });
+
+        moR += Number(wSt.hrs?.Reasoning || 0);
+        moM += Number(wSt.hrs?.Maths || 0);
+        moE += Number(wSt.hrs?.English || 0);
+        moGA += Number(wSt.hrs?.GA || 0);
+        moMocks += Number(wSt.totalMocks || 0);
+
+        overallR += Number(wSt.hrs?.Reasoning || 0);
+        overallM += Number(wSt.hrs?.Maths || 0);
+        overallE += Number(wSt.hrs?.English || 0);
+        overallGA += Number(wSt.hrs?.GA || 0);
+        overallMocks += Number(wSt.totalMocks || 0);
+
+        const fHrs = typeof fmtHrs === 'function' ? fmtHrs : (n => String(Number(n || 0)));
+        const wSum = Number(wSt.totalHrs || 0) || 1;
+        const wMockStr = (Number(wSt.totalMocks || 0) > 0 && typeof MOCK_SECTIONS !== 'undefined')
+          ? 'Mock Analysis: ' + MOCK_SECTIONS.filter(sec => (wSt.mockCounts?.[sec] || 0) > 0).map(sec => `${sec}: ${wSt.mockCounts[sec]}`).join(' • ') + ` | Total Mocks: ${wSt.totalMocks}`
+          : '';
+
+        weeksOut.push({
+          title: `Week ${wk.weekNum} (${wk.days[0]}–${wk.days[wk.days.length - 1]} ${mo.name.slice(0, 3)} ${mo.year})`,
+          status: `${typeof isWeekCompleteForMonth === 'function' && isWeekCompleteForMonth(mo, wk.days) ? 'Completed' : 'In Progress'} • ${fHrs(wSt.totalHrs)}h`,
+          rows,
+          analysis: `Week ${wk.weekNum}: R ${Math.round(((wSt.hrs?.Reasoning || 0) / wSum) * 100)}% (${fHrs(wSt.hrs?.Reasoning)}h) • M ${Math.round(((wSt.hrs?.Maths || 0) / wSum) * 100)}% (${fHrs(wSt.hrs?.Maths)}h) • E ${Math.round(((wSt.hrs?.English || 0) / wSum) * 100)}% (${fHrs(wSt.hrs?.English)}h) • GA ${Math.round(((wSt.hrs?.GA || 0) / wSum) * 100)}% (${fHrs(wSt.hrs?.GA)}h) | Total: ${fHrs(wSt.totalHrs)}h`,
+          mockAnalysis: wMockStr
+        });
       });
+
+      if (weeksOut.length) {
+        const fHrs = typeof fmtHrs === 'function' ? fmtHrs : (n => String(Number(n || 0)));
+        const mTot = moR + moM + moE + moGA;
+        const mSum = mTot || 1;
+        monthsOut.push({
+          title: `${mo.name} ${mo.year}`,
+          weeks: weeksOut,
+          analysis: `${mo.name} Overall: R ${Math.round((moR / mSum) * 100)}% (${fHrs(moR)}h) • M ${Math.round((moM / mSum) * 100)}% (${fHrs(moM)}h) • E ${Math.round((moE / mSum) * 100)}% (${fHrs(moE)}h) • GA ${Math.round((moGA / mSum) * 100)}% (${fHrs(moGA)}h) | Mocks: ${moMocks} | Total: ${fHrs(mTot)}h`
+        });
+      }
     });
-    saveTimerLogs();
-    if (typeof window.Android.clearPendingOverlayLogs === 'function') {
-      window.Android.clearPendingOverlayLogs();
+
+    const fHrs = typeof fmtHrs === 'function' ? fmtHrs : (n => String(Number(n || 0)));
+    const overallTotal = overallR + overallM + overallE + overallGA;
+    const payload = {
+      title: 'MISSION BANK 2027 — REPORT',
+      profileLine: `Profile: ${userName}  |  Completed Days: ${completedDays}  |  Total Mocks: ${overallMocks}`,
+      overallLine: `Overall — Reasoning: ${fHrs(overallR)}h • Maths: ${fHrs(overallM)}h • English: ${fHrs(overallE)}h • GA: ${fHrs(overallGA)}h • Total: ${fHrs(overallTotal)}h`,
+      months: monthsOut
+    };
+
+    if (window.Android && typeof window.Android.saveTablePdf === 'function') {
+      window.Android.saveTablePdf(JSON.stringify(payload), fileName);
+      return;
     }
-    renderSummaryAndHistory();
-    if (document.getElementById('bothModal')?.classList.contains('show')) renderBothModal();
-  } catch (e) {}
-};
+  } catch (err) {
+    console.error('PDF payload error:', err);
+  }
+
+  // Fallback: agar NativeBridge ka saveTablePdf nahi mila toh preview kholo
+  closePdfPrintLayer();
+  if (typeof buildPdfReportHtml === 'function') {
+    document.body.insertAdjacentHTML('beforeend', buildPdfReportHtml(kind));
+  }
+}
+
 
 function runPdfChoice(kind) {
   closePdfChoiceModal();
