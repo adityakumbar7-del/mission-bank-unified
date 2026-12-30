@@ -4,6 +4,7 @@
 
 <application ...>
     <service
+        android:label="@string/app_name"
         android:name=".OverlayTimerService"
         android:exported="false"
         android:foregroundServiceType="specialUse" />
