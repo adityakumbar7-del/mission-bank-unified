@@ -189,14 +189,12 @@ class MainActivity : AppCompatActivity() {
                 if (y + needed > pageH - margin) newPage()
             }
 
-            // Page 1 Header
             drawWatermark(canvas)
             canvas.drawText(title, margin, y + 12f, pTitle)
             y += 22f
             canvas.drawText("Created by Aditya", margin, y + 4f, pSub)
             y += 14f
 
-            // Summary Card
             val cardRect = RectF(margin, y, pageW - margin, y + 36f)
             canvas.drawRoundRect(cardRect, 6f, 6f, pBoxFill)
             canvas.drawRoundRect(cardRect, 6f, 6f, pBoxStroke)
@@ -219,14 +217,12 @@ class MainActivity : AppCompatActivity() {
                     val needed = 20f + 18f + (rows.length() * 18f) + 38f
                     ensureSpace(needed.coerceAtMost(220f))
 
-                    // Week header bar
                     canvas.drawRect(margin, y, pageW - margin, y + 18f, pBoxFill)
                     canvas.drawRect(margin, y, pageW - margin, y + 18f, pBoxStroke)
                     canvas.drawText(wk.optString("title", ""), margin + 8f, y + 12f, pWeekTitle)
                     canvas.drawText(wk.optString("status", ""), pageW - margin - 8f, y + 12f, pWeekStatus)
                     y += 18f
 
-                    // Table header
                     val headers = arrayOf("Date", "Reason", "Maths", "English", "GA/Mock", "Hrs")
                     canvas.drawRect(margin, y, pageW - margin, y + 18f, pHdrFill)
                     var cx = margin
@@ -236,7 +232,6 @@ class MainActivity : AppCompatActivity() {
                     }
                     y += 18f
 
-                    // Rows
                     for (ri in 0 until rows.length()) {
                         ensureSpace(20f)
                         val r = rows.optJSONArray(ri) ?: continue
@@ -252,7 +247,6 @@ class MainActivity : AppCompatActivity() {
                         y += 18f
                     }
 
-                    // Week Analysis
                     val wAnalysis = wk.optString("analysis", "")
                     val wMock = wk.optString("mockAnalysis", "")
                     ensureSpace(34f)
@@ -266,7 +260,6 @@ class MainActivity : AppCompatActivity() {
                     y += aRect.height() + 12f
                 }
 
-                // Month Overall Analysis
                 val mAnalysis = mo.optString("analysis", "")
                 if (mAnalysis.isNotEmpty()) {
                     ensureSpace(26f)
@@ -298,6 +291,8 @@ class MainActivity : AppCompatActivity() {
                     values.clear()
                     values.put(MediaStore.Downloads.IS_PENDING, 0)
                     contentResolver.update(uri, values, null, null)
+                } else {
+                    throw IllegalStateException("MediaStore URI null")
                 }
             } else {
                 val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
@@ -361,7 +356,7 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun saveTablePdf(reportJson: String, fileName: String) {
-            saveTablePdfToDownloads(reportJson, fileName)
+            Thread { saveTablePdfToDownloads(reportJson, fileName) }.start()
         }
     }
 }
