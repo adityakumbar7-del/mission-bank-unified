@@ -17,6 +17,13 @@ jobs:
           java-version: '17'
 
       - uses: android-actions/setup-android@v3
+        with:
+          api-level: 34
+          build-tools: 34.0.0
+
+      - name: Accept SDK Licenses
+        run: |
+          yes | sdkmanager --licenses || true
 
       - name: Prepare Android Structure
         run: |
