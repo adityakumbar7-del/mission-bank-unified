@@ -41,6 +41,7 @@ jobs:
           fi
 
           if [ -d res/layout ]; then cp -r res/layout/* app/src/main/res/layout/; fi
+          if [ -d res/values ]; then cp -r res/values/* app/src/main/res/values/; fi
 
       - name: Prepare App Icon
         run: |
