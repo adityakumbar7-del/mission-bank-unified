@@ -961,15 +961,25 @@ function runPdfChoice(kind) {
   closePdfChoiceModal();
   closePdfPrintLayer();
   document.body.insertAdjacentHTML('beforeend', buildPdfReportHtml(kind));
+  const fileName = `${(getActiveUserName() || 'Study_Tracker').replace(/[^a-zA-Z0-9_-]+/g, '_')}_${kind}.pdf`;
   setTimeout(() => {
+    if (window.Android && typeof window.Android.printPdf === 'function') {
+      window.Android.printPdf();
+      return;
+    }
     try {
       window.print();
     } catch (e) {
       const txt = document.getElementById('pdfPrintLayer')?.innerText || '';
-      downloadPdfBlob(new Blob([txt], { type: 'text/plain' }), `${getActiveUserName()}_${kind}_report.txt`);
+      if (window.Android && typeof window.Android.savePdfBase64 === 'function') {
+        window.Android.savePdfBase64(btoa(unescape(encodeURIComponent(txt))), fileName);
+      } else {
+        downloadPdfBlob(new Blob([txt], { type: 'text/plain' }), fileName.replace(/\.pdf$/, '.txt'));
+      }
     }
   }, 150);
 }
+
 function todayISO() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; }
 function parseISO(iso) { if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null; const [y, m, d] = iso.split('-').map(Number); return { y, m: m - 1, d }; }
 function formatShortDate(iso) { const p = parseISO(iso); return p ? `${p.d} ${SHORT_MONTHS[p.m]} ${p.y}` : ''; }
@@ -1372,8 +1382,8 @@ function renderSummaryAndHistory() {
   document.getElementById('summaryGrid').innerHTML = TIMER_SECTIONS.map(sec => `<div class="stat-tile"><div class="stat-k">${sec}</div><div class="stat-v">${fmtClock(totals[sec] || 0, (totals[sec] || 0) >= 3600000)}</div></div>`).join('');
   document.getElementById('historyList').innerHTML = filtered.length ? filtered.map(x => `<div class="log-item"><div style="flex:1;"><div class="log-sub">${escapeHtml(x.section)}</div><div class="log-meta">${escapeHtml(x.date)} • ${escapeHtml(x.time)}</div></div><div class="log-dur">${fmtClock(x.ms, (x.ms || 0) >= 3600000)}</div></div>`).join('') : `<div class="empty">No ${mode} logs yet.</div>`;
 }
-function activateFloatingMini() { document.getElementById('miniOverlay').classList.add('show'); updateDisplays(); }
-function closeMiniOverlay() { document.getElementById('miniOverlay').classList.remove('show'); }
+function activateFloatingMini() { if (window.Android && typeof window.Android.startOverlayTimer === 'function') { window.Android.startOverlayTimer(); return; } document.getElementById('miniOverlay').classList.add('show'); updateDisplays(); }
+function closeMiniOverlay() { if (window.Android && typeof window.Android.stopOverlayTimer === 'function') { window.Android.stopOverlayTimer(); } document.getElementById('miniOverlay').classList.remove('show'); }
 
 applyUserName(); render(); renderChips(); renderHistoryActions(); updateDisplays(); renderSummaryAndHistory();
 if (!profile) document.getElementById('setupModal').classList.add('show');
