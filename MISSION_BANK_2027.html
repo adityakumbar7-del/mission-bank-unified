@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MISSION BANK 2027</title>
+<style>
+  :root {
+    --bg: #080c12;
+    --card: #121822;
+    --card-elev: #17202e;
+    --card-border: rgba(148, 163, 184, 0.16);
+    --text: #eef4fb;
+    --muted: #8b9bb0;
+    --accent: #58a6ff;
+    --accent-2: #2dd4bf;
+    --green: #16a34a;
+    --green-bright: #34d399;
+    --red: #dc2626;
+    --red-bright: #f87171;
+    --amber: #fbbf24;
+    --gold: #eab308;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    background:
+      radial-gradient(circle at 50% -10%, rgba(56, 189, 248, 0.14), transparent 45%),
+      radial-gradient(circle at 90% 15%, rgba(45, 212, 191, 0.08), transparent 40%),
+      var(--bg);
+    color: var(--text);
+    padding: 14px;
+    min-height: 100vh;
+  }
+
+  /* Top SMS-style OTP Toast */
+  .otp-toast {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    transform: translate(-50%, -140%);
+    width: calc(100% - 28px);
+    max-width: 390px;
+    background: linear-gradient(155deg, #162235, #0e1624);
+    border: 1px solid rgba(52, 211, 153, 0.55);
+    border-radius: 16px;
+    padding: 12px 14px;
+    z-index: 350;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    opacity: 0;
+    cursor: pointer;
+    text-align: left;
+  }
+  .otp-toast.show { transform: translate(-50%, 0); opacity: 1; }
+  .otp-toast-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.4px; color: #93c5fd; margin-bottom: 4px; }
+  .otp-toast-body { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .otp-toast-msg { font-size: 0.76rem; color: #cbd5e1; line-height: 1.25; }
+  .otp-toast-code { font-size: 1.45rem; font-weight: 900; letter-spacing: 3px; color: var(--green-bright); font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+  .otp-toast-hint { font-size: 0.65rem; color: #6ee7b7; margin-top: 4px; font-weight: 600; }
+
+  /* Header */
+  .header {
+    background: linear-gradient(155deg, rgba(23, 33, 49, 0.94), rgba(13, 19, 30, 0.96));
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-radius: 18px;
+    padding: 14px 16px;
+    text-align: center;
+    position: sticky;
+    top: 8px;
+    z-index: 10;
+    margin-bottom: 16px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  .header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+  .title-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; }
+  .title { font-size: 1.05rem; font-weight: 800; letter-spacing: 0.7px; color: var(--accent); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .sub-row { display: flex; align-items: center; gap: 6px; }
+  .sub-tag { font-size: 0.72rem; font-weight: 600; color: var(--muted); letter-spacing: 0.35px; }
+  .subtle-edit { background: transparent; border: none; color: rgba(148, 163, 184, 0.42); padding: 0; font-size: 0.64rem; font-weight: 500; cursor: pointer; }
+  .subtle-edit:hover, .subtle-edit:active { color: var(--muted); }
+
+  .right-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .credit-tag { font-size: 0.62rem; font-weight: 600; color: #94a3b8; letter-spacing: 0.3px; opacity: 0.92; white-space: nowrap; }
+  .streak { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+
+  /* Countdown */
+  .countdown-stack { display: flex; flex-direction: column; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; margin: 2px 0 6px; }
+  .cd-days { font-size: 2.05rem; font-weight: 850; color: var(--green-bright); line-height: 1.08; text-shadow: 0 0 22px rgba(52, 211, 153, 0.22); }
+  .cd-sub-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 600; color: #cbd5e1; line-height: 1.3; }
+  .cd-sep { color: #475569; }
+  .cd-unit { font-size: 0.78em; color: var(--muted); font-weight: 500; margin-left: 2px; }
+  .countdown-label { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.73rem; color: var(--muted); margin-top: 2px; flex-wrap: wrap; }
+
+  /* Controls */
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .btn-sm {
+    background: rgba(30, 41, 59, 0.75);
+    color: var(--text);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    padding: 7px 6px;
+    border-radius: 9px;
+    font-size: 0.71rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-sm.danger {
+    background: rgba(220, 38, 38, 0.14);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+  }
+  .btn-sm.timer-launch {
+    grid-column: span 3;
+    background: rgba(45, 212, 191, 0.14);
+    border-color: rgba(45, 212, 191, 0.45);
+    color: #99f6e4;
+    padding: 9px 10px;
+    font-size: 0.78rem;
+    font-weight: 800;
+  }
+  .btn-sm:active { transform: scale(0.97); }
+
+  /* Months */
+  .month-card { background: linear-gradient(180deg, rgba(22, 30, 44, 0.92), rgba(16, 22, 33, 0.96)); border: 1px solid var(--card-border); border-radius: 16px; padding: 14px; margin-bottom: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28); }
+  .month-card.is-active { border-color: rgba(56, 189, 248, 0.36); box-shadow: 0 8px 24px rgba(14, 165, 233, 0.09); }
+  .month-card.is-locked { opacity: 0.78; background: rgba(15, 20, 30, 0.75); }
+  .month-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; }
+  .month-title { font-size: 1.08rem; font-weight: 700; color: var(--text); }
+  .month-right { display: flex; align-items: center; gap: 8px; }
+  .month-badge { font-size: 0.74rem; padding: 4px 9px; border-radius: 999px; background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.28); font-weight: 600; }
+  .month-badge.done { background: rgba(16, 185, 129, 0.16); color: var(--green-bright); border: 1px solid rgba(52, 211, 153, 0.38); cursor: pointer; font-weight: 700; }
+  .month-badge.waiting { background: rgba(148, 163, 184, 0.1); color: var(--muted); border: 1px solid rgba(148, 163, 184, 0.16); }
+  .arrow-btn { background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148, 163, 184, 0.2); color: #cbd5e1; border-radius: 8px; padding: 4px 8px; font-size: 0.74rem; font-weight: 700; }
+  .progress-track { width: 100%; height: 4px; border-radius: 999px; background: rgba(148, 163, 184, 0.14); margin-top: 10px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--green-bright)); transition: width 0.25s ease; }
+
+  /* Month Analysis Box */
+  .month-analysis { margin-top: 12px; padding: 12px; border-radius: 12px; background: rgba(8, 12, 18, 0.85); border: 1px solid rgba(52, 211, 153, 0.35); font-size: 0.82rem; }
+  .ma-title { font-weight: 700; color: var(--green-bright); margin-bottom: 8px; font-size: 0.9rem; }
+  .ma-row { display: flex; justify-content: space-between; margin: 2px 0; color: #cbd5e1; }
+
+  /* Weeks */
+  .week-block { border: 1px solid rgba(148, 163, 184, 0.15); border-radius: 12px; padding: 10px 12px; margin-top: 10px; background: rgba(8, 12, 18, 0.72); }
+  .week-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; }
+  .week-title { font-size: 0.92rem; font-weight: 600; }
+  .week-right { display: flex; align-items: center; gap: 7px; }
+  .week-status { font-size: 0.75rem; color: var(--muted); }
+
+  /* Week Table */
+  .day-row { display: grid; grid-template-columns: 62px repeat(3, 1fr) 88px; gap: 6px; align-items: center; padding: 7px 0; border-top: 1px solid rgba(148, 163, 184, 0.1); }
+  .day-row.head { border-top: none; font-size: 0.7rem; color: var(--muted); text-align: center; font-weight: 600; padding-bottom: 4px; margin-top: 8px; }
+  .day-label { font-size: 0.78rem; font-weight: 600; line-height: 1.2; }
+
+  .box { height: 36px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.18); background: var(--card-elev); display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700; cursor: pointer; user-select: none; }
+  .box.done { background: rgba(16, 185, 129, 0.2); border-color: var(--green-bright); color: var(--green-bright); }
+  .box.miss { background: rgba(239, 68, 68, 0.18); border-color: var(--red-bright); color: var(--red-bright); }
+
+  .quick-toggles { display: flex; gap: 4px; justify-content: center; }
+  .q-btn { padding: 4px 5px; font-size: 0.63rem; font-weight: 700; border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.18); background: var(--card-elev); color: var(--muted); cursor: pointer; }
+  .q-btn.active { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: #7dd3fc; }
+  .q-btn.mock.active { background: rgba(16, 185, 129, 0.2); border-color: var(--green-bright); color: var(--green-bright); }
+
+  .analysis-toggle-wrap { display: flex; justify-content: center; margin-top: 10px; }
+  .analysis-btn { background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: #7dd3fc; padding: 5px 14px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+  .stats-box { margin-top: 8px; padding: 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--card-border); font-size: 0.8rem; }
+  .stats-row { display: flex; justify-content: space-between; margin: 4px 0; }
+  .stats-total { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(148, 163, 184, 0.14); display: flex; justify-content: space-between; font-weight: 700; color: var(--green-bright); }
+  .mock-box { margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(148, 163, 184, 0.22); }
+  .mock-title { font-weight: 700; color: var(--accent-2); margin-bottom: 4px; font-size: 0.8rem; }
+
+  .mock-sec-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    background: #0b1018;
+    margin-bottom: 8px;
+  }
+  .mock-sec-name { font-size: 0.84rem; font-weight: 700; color: var(--text); text-align: left; }
+  .mock-cnt-grid { display: flex; gap: 4px; }
+  .mc-btn {
+    min-width: 29px;
+    height: 29px;
+    border-radius: 7px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: var(--card-elev);
+    color: var(--muted);
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mc-btn.selected {
+    background: rgba(16, 185, 129, 0.24);
+    border-color: var(--green-bright);
+    color: var(--green-bright);
+  }
+  .mock-total-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: var(--green-bright);
+    font-size: 0.84rem;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+
+  /* Modals & Lock Screen */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.76);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 18px;
+  }
+  .modal-overlay.show { display: flex; }
+  #pdfChoiceModal { z-index: 310; }
+  #backupFallbackModal { z-index: 300; }
+  #statusPopupModal { z-index: 320; }
+  .modal {
+    background: var(--card); border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 16px; padding: 20px; width: 100%; max-width: 356px; text-align: center;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72); position: relative;
+  }
+  .modal-credit { position: absolute; top: 12px; right: 14px; font-size: 0.62rem; font-weight: 600; color: #94a3b8; }
+  .modal h2 { font-size: 1.24rem; color: #7dd3fc; margin-bottom: 6px; margin-top: 4px; }
+  .modal p { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; line-height: 1.35; }
+  .lives-pill { display: inline-block; margin-bottom: 10px; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+  .field-group { text-align: left; margin-bottom: 10px; }
+  .field-label { display: block; font-size: 0.72rem; color: #93c5fd; font-weight: 600; margin-bottom: 4px; }
+  .field-input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.35); background: #0b1018; color: var(--text); font-size: 0.92rem; font-weight: 600; outline: none; }
+  .field-input:focus { border-color: var(--accent); }
+  .field-err { font-size: 0.74rem; color: var(--red-bright); margin-bottom: 8px; min-height: 16px; }
+  .row-inline { display: flex; gap: 6px; align-items: center; }
+  .secondary-btn { padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.14); color: #7dd3fc; font-size: 0.78rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+
+  .success-badge { width: 52px; height: 52px; border-radius: 999px; margin: 4px auto 10px; display: flex; align-items: center; justify-content: center; background: rgba(16, 185, 129, 0.18); border: 1px solid var(--green-bright); color: var(--green-bright); font-size: 1.5rem; font-weight: 800; }
+
+  .primary-btn { width: 100%; padding: 11px; border-radius: 10px; border: none; background: linear-gradient(90deg, #0284c7, #10b981); color: #fff; font-size: 0.92rem; font-weight: 700; cursor: pointer; }
+  .danger-btn { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid rgba(248, 113, 113, 0.45); background: rgba(220, 38, 38, 0.22); color: #fca5a5; font-size: 0.9rem; font-weight: 700; cursor: pointer; margin-top: 6px; }
+  .opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .opt-btn { padding: 11px 8px; border-radius: 10px; border: 1px solid var(--card-border); background: var(--card-elev); color: var(--text); font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+  .opt-btn.green { border-color: rgba(52, 211, 153, 0.45); }
+  .opt-btn.miss { grid-column: span 2; background: rgba(239, 68, 68, 0.18); border-color: var(--red-bright); color: var(--red-bright); }
+  .opt-btn.cancel { grid-column: span 2; background: transparent; color: var(--muted); border: none; padding: 6px; margin-top: 2px; }
+
+  .pdf-choice-stack { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+  .pdf-choice-btn {
+    width: 100%; padding: 11px 12px; border-radius: 10px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+    border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.12); color: #bae6fd;
+  }
+  .pdf-choice-btn.timer { border-color: rgba(52, 211, 153, 0.45); background: rgba(16, 185, 129, 0.14); color: #a7f3d0; }
+  .pdf-choice-btn.both { border-color: rgba(251, 191, 36, 0.55); background: rgba(245, 158, 11, 0.16); color: #fde68a; }
+
+  .link-row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
+  .link-row-center { display: flex; justify-content: center; margin-top: 10px; }
+  .forgot-link { background: transparent; border: none; color: #93c5fd; font-size: 0.74rem; font-weight: 600; cursor: pointer; text-decoration: underline; }
+  .restore-link { background: transparent; border: none; color: var(--green-bright); font-size: 0.74rem; font-weight: 700; cursor: pointer; text-decoration: underline; }
+
+  /* Range Picker */
+  .range-card { background: #0b1018; border: 1px solid var(--card-border); border-radius: 12px; padding: 11px; margin-bottom: 10px; text-align: left; }
+  .range-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .range-label { font-size: 0.78rem; font-weight: 700; color: #93c5fd; }
+  .range-controls { display: flex; gap: 6px; align-items: center; }
+  .date-input { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.3); background: var(--card-elev); color: var(--text); font-size: 0.84rem; outline: none; }
+  .set-btn { padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(52, 211, 153, 0.45); background: rgba(16, 185, 129, 0.18); color: var(--green-bright); font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+  .range-card.locked { filter: blur(2.2px); opacity: 0.52; pointer-events: none; }
+  .lock-overlay-btn { position: absolute; inset: 0; width: 100%; height: 100%; background: rgba(8, 12, 18, 0.45); border: 1px solid rgba(248, 113, 113, 0.45); border-radius: 12px; color: #fca5a5; font-size: 0.82rem; font-weight: 700; display: none; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+  .range-wrap { position: relative; }
+  .range-wrap.is-locked .lock-overlay-btn { display: flex; }
+  .range-status { font-size: 0.7rem; color: var(--muted); margin-top: 5px; }
+
+  .backup-textarea {
+    width: 100%; min-height: 150px; padding: 10px; border-radius: 10px;
+    border: 1px solid rgba(56, 189, 248, 0.35); background: #0b1018;
+    color: #cbd5e1; font-size: 0.72rem; font-family: ui-monospace, monospace;
+    resize: vertical; margin-bottom: 10px;
+  }
+
+  /* Embedded Timer Full-Screen Modal */
+  .wrap { max-width: 520px; margin: 0 auto; }
+  .timer-modal-page {
+    position: fixed; inset: 0; z-index: 250; background: var(--bg);
+    overflow-y: auto; padding: 14px; display: none;
+  }
+  .timer-modal-page.show { display: block; }
+  .timer-header {
+    background: linear-gradient(155deg, rgba(23, 33, 49, 0.94), rgba(13, 19, 30, 0.96));
+    border: 1px solid rgba(56, 189, 248, 0.24); border-radius: 18px;
+    padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  .timer-header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .timer-title { font-size: 1.02rem; font-weight: 800; color: var(--accent); letter-spacing: 0.4px; }
+  .timer-user-pill { font-size: 0.72rem; font-weight: 700; color: var(--accent-2); margin-top: 2px; }
+  .back-btn {
+    background: var(--card-elev); border: 1px solid var(--card-border); color: var(--text);
+    padding: 7px 12px; border-radius: 9px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+  }
+  .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .tab-btn {
+    padding: 10px; border-radius: 10px; border: 1px solid var(--card-border);
+    background: var(--card-elev); color: var(--muted); font-size: 0.84rem; font-weight: 700; cursor: pointer;
+  }
+  .tab-btn.active { background: rgba(56, 189, 248, 0.18); border-color: var(--accent); color: #bae6fd; }
+  .card {
+    background: linear-gradient(180deg, rgba(22, 30, 44, 0.92), rgba(16, 22, 33, 0.96));
+    border: 1px solid var(--card-border); border-radius: 16px; padding: 16px; margin-bottom: 12px;
+  }
+  .sec-label { font-size: 0.72rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .chip {
+    padding: 6px 11px; border-radius: 999px; border: 1px solid var(--card-border);
+    background: var(--card-elev); color: var(--muted); font-size: 0.76rem; font-weight: 700; cursor: pointer;
+  }
+  .chip.active { background: rgba(45, 212, 191, 0.18); border-color: var(--accent-2); color: #99f6e4; }
+  .clock-box {
+    text-align: center; padding: 18px 8px; border-radius: 14px;
+    background: rgba(8, 12, 18, 0.8); border: 1px solid rgba(148, 163, 184, 0.14); margin-bottom: 12px;
+  }
+  .clock-sub { font-size: 0.78rem; color: var(--accent-2); font-weight: 700; margin-bottom: 4px; }
+  .clock-time {
+    font-size: 2.65rem; font-weight: 850; font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 1px; color: var(--text);
+  }
+  .clock-time.running { color: var(--green-bright); }
+  .clock-hint { font-size: 0.68rem; color: var(--muted); margin-top: 4px; letter-spacing: 0.5px; }
+  .manual-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 5px; margin-bottom: 12px; align-items: end; }
+  .inp-wrap label { display: block; font-size: 0.62rem; color: var(--muted); font-weight: 700; margin-bottom: 3px; text-align: center; }
+  .num-input {
+    width: 100%; padding: 9px 4px; border-radius: 10px; border: 1px solid var(--card-border);
+    background: #0b1018; color: var(--text); font-size: 0.88rem; font-weight: 700; text-align: center; outline: none;
+  }
+  .actions { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; }
+  .btn { padding: 11px 10px; border-radius: 11px; border: 1px solid var(--card-border); font-size: 0.86rem; font-weight: 700; cursor: pointer; }
+  .btn-start { background: linear-gradient(90deg, #0284c7, #10b981); color: #fff; border: none; }
+  .btn-pause { background: rgba(251, 191, 36, 0.16); color: var(--amber); border-color: rgba(251, 191, 36, 0.4); }
+  .btn-reset { background: rgba(248, 113, 113, 0.14); color: var(--red-bright); border-color: rgba(248, 113, 113, 0.35); }
+  .extra-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .btn-mini {
+    padding: 10px 8px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.4);
+    background: rgba(56, 189, 248, 0.14); color: #7dd3fc; font-size: 0.78rem; font-weight: 700; cursor: pointer; width: 100%;
+  }
+  .btn-combined {
+    padding: 10px 8px; border-radius: 10px; border: 1px solid rgba(45, 212, 191, 0.45);
+    background: rgba(45, 212, 191, 0.14); color: #99f6e4; font-size: 0.78rem; font-weight: 700; cursor: pointer; width: 100%;
+  }
+  .summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+  .stat-tile { background: rgba(8, 12, 18, 0.72); border: 1px solid var(--card-border); border-radius: 12px; padding: 10px 12px; }
+  .stat-k { font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+  .stat-v { font-size: 0.94rem; font-weight: 800; color: var(--accent); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .history-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; }
+  .history-actions { display: flex; gap: 6px; align-items: center; }
+  .icon-del-btn {
+    background: rgba(248, 113, 113, 0.14); border: 1px solid rgba(248, 113, 113, 0.4);
+    color: var(--red-bright); padding: 5px 9px; border-radius: 8px; font-size: 0.78rem; font-weight: 800; cursor: pointer;
+  }
+  .del-selected-btn { background: #dc2626; border: none; color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 0.72rem; font-weight: 700; cursor: pointer; }
+  .cancel-sel-btn { background: var(--card-elev); border: 1px solid var(--card-border); color: var(--muted); padding: 5px 8px; border-radius: 8px; font-size: 0.72rem; font-weight: 700; cursor: pointer; }
+  .log-item {
+    display: flex; justify-content: space-between; align-items: center; padding: 9px 10px;
+    border-radius: 10px; background: rgba(8, 12, 18, 0.65); border: 1px solid rgba(148, 163, 184, 0.12);
+    margin-bottom: 6px; font-size: 0.8rem; gap: 8px;
+  }
+  .log-item.selectable { cursor: pointer; }
+  .log-item.selected { border-color: var(--red-bright); background: rgba(220, 38, 38, 0.14); }
+  .log-check { width: 18px; height: 18px; accent-color: #ef4444; cursor: pointer; flex-shrink: 0; }
+  .log-sub { font-weight: 700; color: var(--text); }
+  .log-meta { font-size: 0.7rem; color: var(--muted); }
+  .log-dur { font-weight: 800; color: var(--green-bright); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .empty { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 14px 6px; }
+  .modal-page { position: fixed; inset: 0; z-index: 300; background: var(--bg); overflow-y: auto; padding: 14px; display: none; }
+  .modal-page.show { display: block; }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--card-border); }
+  .modal-title { font-size: 1rem; font-weight: 800; color: var(--accent-2); }
+
+  /* Floating Mini Overlay Widget */
+  .mini-overlay {
+    position: fixed; top: 16px; right: 16px; z-index: 9999;
+    background: rgba(10, 15, 24, 0.96); border: 1.5px solid var(--accent); border-radius: 14px;
+    padding: 8px 10px; display: none; align-items: center; gap: 6px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78); backdrop-filter: blur(8px);
+    touch-action: none; user-select: none; cursor: move;
+  }
+  .mini-overlay.show { display: flex; }
+  .mini-time { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.95rem; font-weight: 800; color: var(--green-bright); font-variant-numeric: tabular-nums; }
+  .mini-tag { font-size: 0.6rem; color: var(--muted); font-weight: 700; }
+  .mini-btn { border: none; background: rgba(56, 189, 248, 0.2); color: #e0f2fe; border-radius: 7px; padding: 5px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer; }
+  .mini-btn.rst { background: rgba(251, 191, 36, 0.22); color: #fde68a; }
+  .mini-btn.close { background: rgba(248, 113, 113, 0.24); color: #fecaca; }
+
+  @media print {
+    @page { size: A4 portrait; margin: 12mm 10mm; }
+    body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+    body > *:not(#pdfPrintLayer) { display: none !important; }
+    #pdfPrintLayer { position: static !important; inset: auto !important; padding: 0 !important; overflow: visible !important; background: #ffffff !important; }
+    #pdfPrintLayer .no-print { display: none !important; }
+    .pdf-section { break-inside: avoid; page-break-inside: avoid; }
+    .pdf-table tr { break-inside: avoid; page-break-inside: avoid; }
+    #pdfPrintLayer > div[style*="position:fixed"] { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="otp-toast" id="otpToast" onclick="fillOtpFromToast()">
+  <div class="otp-toast-top"><span>📩 MESSAGES • MISSION BANK</span><span>NOW</span></div>
+  <div class="otp-toast-body">
+    <div class="otp-toast-msg" id="otpToastMsg">Verification code for +91</div>
+    <div class="otp-toast-code" id="otpToastCode">000000</div>
+  </div>
+  <div class="otp-toast-hint">Tap to fill OTP</div>
+</div>
+
+<div class="mini-overlay" id="miniOverlay">
+  <div>
+    <div class="mini-tag" id="miniTag">Reasoning</div>
+    <div class="mini-time" id="miniTime">00:00:00</div>
+  </div>
+  <button class="mini-btn" id="miniToggleBtn" onclick="toggleStartPause()">▶</button>
+  <button class="mini-btn rst" onclick="resetTimer(true)" title="Save & Reset">↺</button>
+  <button class="mini-btn close" onclick="closeMiniOverlay()">✕</button>
+</div>
+
+<div class="header">
+  <div class="header-top">
+    <div class="title-wrap">
+      <div class="title"><span>🎯</span><span>MISSION BANK 2027</span></div>
+      <div class="sub-row">
+        <div class="sub-tag" id="userSubtitle">Study Tracker</div>
+        <button class="subtle-edit" id="editNameBtn" onclick="openNameEditModal()" title="Edit Name">Edit</button>
+      </div>
+    </div>
+    <div class="right-stack">
+      <div class="credit-tag">Created by Aditya</div>
+      <div class="streak" id="streakBadge">🔥 0 Days</div>
+    </div>
+  </div>
+  <div class="countdown-stack">
+    <div class="cd-days" id="cdDays">-- <span class="cd-unit">Days</span></div>
+    <div class="cd-sub-line" id="cdSub">-- (h) • -- (m) • -- (s)</div>
+  </div>
+  <div class="countdown-label">
+    <span id="targetRangeText">Target: 1 Jan 2027 to 30 Sep 2027</span>
+    <button class="subtle-edit" onclick="openRangeModal(false)">Edit</button>
+  </div>
+  <div class="controls">
+    <button class="btn-sm" onclick="exportData()">⬇ Backup Data</button>
+    <button class="btn-sm" onclick="openPdfChoiceModal()">📄 Export PDF</button>
+    <button class="btn-sm danger" onclick="openResetModal()">↺ Reset All</button>
+    <button class="btn-sm timer-launch" onclick="openTimerModal()">⏱ Timer</button>
+    <input type="file" id="importFile" accept=".json,application/json,*/*" style="display:none" onchange="importData(event)">
+  </div>
+</div>
+
+<div id="app"></div>
+
+<div class="modal-overlay" id="pdfChoiceModal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <h2>Export PDF</h2>
+    <p id="pdfChoiceUserText">Choose which report to export.</p>
+    <div class="pdf-choice-stack">
+      <button type="button" class="pdf-choice-btn" onclick="runPdfChoice('tracker')">📘 Study Tracker PDF</button>
+      <button type="button" class="pdf-choice-btn timer" onclick="runPdfChoice('timer')">⏱ Timer PDF</button>
+      <button type="button" class="pdf-choice-btn both" onclick="runPdfChoice('both')">📑 Both (Merged PDF)</button>
+    </div>
+    <button type="button" class="opt-btn cancel" onclick="closePdfChoiceModal()">Cancel</button>
+  </div>
+</div>
+
+<div class="timer-modal-page" id="timerModalPage">
+  <div class="wrap">
+    <div class="timer-header">
+      <div class="timer-header-top">
+        <div>
+          <div class="timer-title">⏱️ MISSION BANK TIMER</div>
+          <div class="timer-user-pill" id="timerActiveUserLabel">User: Guest</div>
+        </div>
+        <button class="back-btn" onclick="closeTimerModal()">← Tracker</button>
+      </div>
+      <div class="mode-tabs">
+        <button class="tab-btn active" id="tabStopwatch" onclick="switchMode('stopwatch')">Stopwatch</button>
+        <button class="tab-btn" id="tabCountdown" onclick="switchMode('countdown')">Countdown</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-label">Select Section</div>
+      <div class="chips" id="sectionChips"></div>
+      <div class="clock-box">
+        <div class="clock-sub" id="clockSub">Stopwatch • Reasoning</div>
+        <div class="clock-time" id="clockDisplay">00:00:00</div>
+        <div class="clock-hint" id="clockHint">Minutes : Seconds : Milliseconds</div>
+      </div>
+      <div id="countdownControls" style="display:none;">
+        <div class="sec-label">Manual Time Add (Countdown)</div>
+        <div class="manual-grid">
+          <div class="inp-wrap"><label for="inHr">HR</label><input type="number" id="inHr" class="num-input" min="0" max="99" value="0"></div>
+          <div class="inp-wrap"><label for="inMin">MIN</label><input type="number" id="inMin" class="num-input" min="0" max="59" value="20"></div>
+          <div class="inp-wrap"><label for="inSec">SEC</label><input type="number" id="inSec" class="num-input" min="0" max="59" value="0"></div>
+          <div class="inp-wrap"><label for="inMs">MS</label><input type="number" id="inMs" class="num-input" min="0" max="99" value="0"></div>
+          <button class="set-btn" onclick="applyManualCountdown()">Set</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-start" id="startBtn" onclick="toggleStartPause()">Start</button>
+        <button class="btn btn-pause" onclick="pauseTimer()">Pause</button>
+        <button class="btn btn-reset" onclick="resetTimer(true)">Reset</button>
+      </div>
+      <div class="extra-btns">
+        <button class="btn-mini" onclick="activateFloatingMini()">🪟 Mini Timer (All Apps)</button>
+        <button class="btn-combined" onclick="openBothModal()">📊 Both (Saved + History)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-label" id="summaryTitle">Saved Time — Stopwatch Sections</div>
+      <div class="summary-grid" id="summaryGrid"></div>
+      <div class="history-head">
+        <div class="sec-label" id="historyTitle" style="margin:0;">Stopwatch Session History</div>
+        <div class="history-actions" id="historyActions">
+          <button class="icon-del-btn" onclick="toggleSelectMode()" title="Select to Delete">✕</button>
+        </div>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-page" id="bothModal">
+  <div class="wrap">
+    <div class="modal-head">
+      <div class="modal-title">📊 Both (Stopwatch + Countdown)</div>
+      <button class="back-btn" onclick="closeBothModal()">← Back</button>
+    </div>
+    <div class="card">
+      <div class="sec-label">Saved Time — All Sections (Stopwatch + Countdown)</div>
+      <div class="summary-grid" id="bothSummaryGrid"></div>
+      <div class="history-head">
+        <div class="sec-label" style="margin:0;">Combined Session History</div>
+        <div class="history-actions" id="bothHistoryActions">
+          <button class="icon-del-btn" onclick="toggleBothSelectMode()">✕</button>
+        </div>
+      </div>
+      <div id="bothHistoryList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="statusPopupModal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <div class="success-badge" id="statusPopupIcon">✓</div>
+    <h2 id="statusPopupTitle">Data backed up successfully</h2>
+    <p id="statusPopupMsg">File saved with your profile name.</p>
+    <button class="primary-btn" onclick="closeStatusPopup()">OK</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="backupFallbackModal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <h2 id="fallbackTitle">Backup JSON</h2>
+    <p id="fallbackDesc">Copy this JSON to save manually, or paste JSON to restore.</p>
+    <textarea id="fallbackTextarea" class="backup-textarea" placeholder="Paste backup JSON here..."></textarea>
+    <button class="primary-btn" id="fallbackActionBtn" onclick="copyFallbackJson()">Copy JSON</button>
+    <button class="opt-btn cancel" onclick="closeBackupFallback()">Close</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="setupModal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <h2>Create Your Profile</h2>
+    <p>Enter your name, mobile number, and PIN. Tap Send OTP to see it on top.</p>
+    <div class="field-group"><label class="field-label" for="setupName">Name</label><input type="text" id="setupName" class="field-input" maxlength="24" placeholder="Your name"></div>
+    <div class="field-group"><label class="field-label" for="setupPhone">Mobile Number</label><input type="tel" id="setupPhone" class="field-input" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"></div>
+    <div class="field-group"><label class="field-label" for="setupPass">Password (Numbers Only)</label><input type="password" id="setupPass" class="field-input" inputmode="numeric" maxlength="6" placeholder="4–6 digits"></div>
+    <div class="field-group">
+      <label class="field-label" for="setupOtp">Enter OTP</label>
+      <div class="row-inline">
+        <input type="text" id="setupOtp" class="field-input" inputmode="numeric" maxlength="6" placeholder="6-digit OTP">
+        <button type="button" class="secondary-btn" onclick="sendDemoOtp('setup')">Send OTP</button>
+      </div>
+    </div>
+    <div class="field-err" id="setupErr"></div>
+    <button class="primary-btn" onclick="saveProfileSetup()">Verify & Continue</button>
+    <div class="link-row-center"><button type="button" class="restore-link" onclick="openRestorePasteModal()">⬆ Restore Data</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="profileCreatedModal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <div class="success-badge">✓</div>
+    <h2>Profile Created Successfully</h2>
+    <p>Now set your target dates to start your tracker.</p>
+    <button class="primary-btn" onclick="proceedToFirstTarget()">Next</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="lockScreen">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <h2>Welcome Back</h2>
+    <p>Enter your password to open the Tracker.</p>
+    <div class="field-group">
+      <label class="field-label" for="unlockPass">Enter Your Password</label>
+      <input type="password" id="unlockPass" class="field-input" inputmode="numeric" maxlength="6" placeholder="Numeric password" onkeydown="if(event.key==='Enter') unlockApp()">
+    </div>
+    <div class="field-err" id="unlockErr"></div>
+    <button class="primary-btn" onclick="unlockApp()">Unlock</button>
+    <div class="link-row-between">
+      <button type="button" class="restore-link" onclick="openRestorePasteModal()">⬆ Restore Data</button>
+      <button type="button" class="forgot-link" onclick="openForgotModal('unlock')">Forgot your password?</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="nameEditModal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <h2>Edit Name</h2>
+    <div class="lives-pill" id="nameLivesPill">2 remaining</div>
+    <p>You can change your name up to 2 times.</p>
+    <div class="field-group"><input type="text" id="editNameInput" class="field-input" maxlength="24"></div>
+    <div class="field-err" id="editNameErr"></div>
+    <button class="primary-btn" onclick="saveEditedName()">Save Name</button>
+    <button class="opt-btn cancel" onclick="closeNameEditModal()">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="resetModal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <h2>Reset All</h2>
+    <p>Enter your password to wipe all data and start fresh.</p>
+    <div class="field-group"><label class="field-label" for="resetPass">Password</label><input type="password" id="resetPass" class="field-input" inputmode="numeric" maxlength="6" onkeydown="if(event.key==='Enter') submitResetPassword()"></div>
+    <div class="field-err" id="resetErr"></div>
+    <button class="danger-btn" onclick="submitResetPassword()">Confirm Reset</button>
+    <div class="link-row-center"><button type="button" class="forgot-link" onclick="openForgotModal('reset')">Forgot your password?</button></div>
+    <button class="opt-btn cancel" onclick="closeResetModal()">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="backupReminderModal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <h2>Backup Your Data First</h2>
+    <p>Backup your data before resetting everything.</p>
+    <button class="primary-btn" onclick="backupThenReset()">⬇ Backup Data Now</button>
+    <button class="danger-btn" onclick="executeFullReset()">Reset Without Backup</button>
+    <button class="opt-btn cancel" onclick="closeBackupReminder()">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="forgotModal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <h2>Forgot Your Password?</h2>
+    <p>Verify your name and registered mobile number.</p>
+    <div class="field-group"><label class="field-label" for="forgotName">Name</label><input type="text" id="forgotName" class="field-input"></div>
+    <div class="field-group"><label class="field-label" for="forgotPhone">Registered Mobile Number</label><input type="tel" id="forgotPhone" class="field-input" inputmode="numeric" maxlength="10"></div>
+    <div class="field-group">
+      <label class="field-label" for="forgotOtp">Enter OTP</label>
+      <div class="row-inline">
+        <input type="text" id="forgotOtp" class="field-input" inputmode="numeric" maxlength="6">
+        <button type="button" class="secondary-btn" onclick="sendDemoOtp('forgot')">Send OTP</button>
+      </div>
+    </div>
+    <div class="field-group"><label class="field-label" for="forgotNewPass">New Password</label><input type="password" id="forgotNewPass" class="field-input" inputmode="numeric" maxlength="6"></div>
+    <div class="field-err" id="forgotErr"></div>
+    <button class="primary-btn" onclick="resetPasswordByVerification()">Verify & Reset Password</button>
+    <button class="opt-btn cancel" onclick="closeForgotModal()">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="rangeModal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <h2 id="rangeModalTitle">Start to End</h2>
+    <p id="rangeModalDesc">Pick your start date and target end date.</p>
+    <div class="range-wrap" id="startRangeWrap">
+      <div class="range-card" id="startRangeCard">
+        <div class="range-head"><span class="range-label">Start</span></div>
+        <div class="range-controls"><input type="date" id="startDateInput" class="date-input" min="2026-12-30"><button class="set-btn" onclick="setStartDate()">Set</button></div>
+        <div class="range-status" id="startStatusText">Not set</div>
+      </div>
+      <button class="lock-overlay-btn" onclick="showStartLockNotice()">🔒 Locked — Tap to inspect</button>
+    </div>
+    <div class="range-wrap">
+      <div class="range-card">
+        <div class="range-head"><span class="range-label">End</span></div>
+        <div class="range-controls"><input type="date" id="endDateInput" class="date-input" min="2026-12-30"><button class="set-btn" onclick="setEndDate()">Set</button></div>
+        <div class="range-status" id="endStatusText">Target: 30 Sep 2027</div>
+      </div>
+    </div>
+    <button class="primary-btn" id="rangeDoneBtn" onclick="finishRangeModal()" style="display:none; margin-top:6px;">Start Tracker</button>
+    <button class="opt-btn cancel" id="rangeCloseBtn" onclick="closeRangeModal()">Close</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="lockNoticeModal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <h2>🔒 Start Date Locked</h2>
+    <p>You can't change the start date. You can only change the end date.</p>
+    <button class="primary-btn" onclick="closeLockNotice()">OK</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <h2 id="mSubject">Reasoning</h2>
+    <p id="mDate">1 Jan 2027</p>
+    <div class="opt-grid" id="modalOptGrid">
+      <button class="opt-btn green" onclick="saveEntry('done', 0.5)">0–1 hr</button>
+      <button class="opt-btn green" onclick="saveEntry('done', 1.5)">1–2 hrs</button>
+      <button class="opt-btn green" onclick="saveEntry('done', 2.5)">2–3 hrs</button>
+      <button class="opt-btn green" onclick="saveEntry('done', 3.5)">3–4 hrs</button>
+      <button class="opt-btn green" style="grid-column:span 2" onclick="saveEntry('done', 4.5)">4+ hrs</button>
+      <button class="opt-btn miss" id="mMissBtn" onclick="saveEntry('miss', 0)">❌ Aaj Nahi Padha</button>
+      <button class="opt-btn cancel" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="mockModal">
+  <div class="modal">
+    <div class="modal-credit">Created by Aditya</div>
+    <h2>Mock Tracker</h2>
+    <p id="mockDate">1 Jan 2027</p>
+    <div id="mockSectionsContainer"></div>
+    <div class="mock-total-bar"><span>Total Mocks</span><span id="mockModalTotal">0</span></div>
+    <button class="primary-btn" onclick="saveMockEntry()">Save Mocks</button>
+    <button class="danger-btn" onclick="clearMockEntry()">Clear Mock Entry</button>
+    <button class="opt-btn cancel" onclick="closeMockModal()">Cancel</button>
+  </div>
+</div>
+
+<script>
+const ACTIVE_USER_KEY = 'st_user_v1';
+const PROFILE_KEY = 'mission_bank_2027_profile';
+const MAX_NAME_EDITS = 2;
+const PIN_REGEX = /^\d{4,6}$/;
+const PHONE_REGEX = /^\d{10}$/;
+
+let profile = null;
+try { profile = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch (e) { profile = null; }
+
+function slugifyUser(name) { return encodeURIComponent(String(name || 'default').trim().toLowerCase() || 'default'); }
+function getActiveUserName() {
+  if (profile && profile.name && profile.name.trim()) return profile.name.trim();
+  const saved = localStorage.getItem(ACTIVE_USER_KEY);
+  return (saved && saved.trim()) ? saved.trim() : 'Default';
+}
+function setActiveUserName(name) {
+  const clean = String(name || 'Default').trim() || 'Default';
+  try { localStorage.setItem(ACTIVE_USER_KEY, clean); } catch (e) {}
+  return clean;
+}
+function userDataKey(name = getActiveUserName()) { return `st_data_${slugifyUser(name)}`; }
+function userTimerKey(name = getActiveUserName()) { return `st_timer_${slugifyUser(name)}`; }
+function userRangeKey(name = getActiveUserName()) { return `st_range_${slugifyUser(name)}`; }
+function userEditsKey(name = getActiveUserName()) { return `st_edits_${slugifyUser(name)}`; }
+function userBackupKey(name = getActiveUserName()) { return `st_backed_up_${slugifyUser(name)}`; }
+function userTargetFlagKey(name = getActiveUserName()) { return `st_target_set_${slugifyUser(name)}`; }
+
+let db = {}, timerLogs = [], nameEditsUsed = 0, hasBackedUp = false, targetSetOnce = false, isUnlocked = false, forgotSource = 'unlock';
+let demoOtp = { setup: '', forgot: '' }, activeToastKind = 'setup', toastTimer = null;
+let rangeConfig = { startDate: '', endDate: '2027-09-30', startLocked: false };
+
+function loadActiveUserState() {
+  const u = getActiveUserName(); setActiveUserName(u);
+  try { db = JSON.parse(localStorage.getItem(userDataKey(u)) || '{}') || {}; } catch (e) { db = {}; }
+  try { timerLogs = JSON.parse(localStorage.getItem(userTimerKey(u)) || '[]') || []; } catch (e) { timerLogs = []; }
+  nameEditsUsed = Number(localStorage.getItem(userEditsKey(u)) || '0') || 0;
+  hasBackedUp = localStorage.getItem(userBackupKey(u)) === '1';
+  targetSetOnce = localStorage.getItem(userTargetFlagKey(u)) === '1';
+  rangeConfig = { startDate: '', endDate: '2027-09-30', startLocked: false };
+  try {
+    const savedRange = JSON.parse(localStorage.getItem(userRangeKey(u)) || 'null');
+    if (savedRange && typeof savedRange === 'object') rangeConfig = { ...rangeConfig, ...savedRange };
+  } catch (e) {}
+}
+loadActiveUserState();
+
+const uiState = { months: {}, monthAnalysis: {}, weeks: {}, analysis: {} };
+const SUBJECTS = ['Reasoning', 'Maths', 'English'];
+const MOCK_SECTIONS = ['Reasoning', 'Maths', 'English', 'GA', 'Full Mock'];
+const MOCK_COUNT_OPTS = [{ label: '0', val: 0 }, { label: '1', val: 1 }, { label: '2', val: 2 }, { label: '3', val: 3 }, { label: '4', val: 4 }, { label: '4+', val: 5 }];
+const TIMER_SECTIONS = ['All', 'Reasoning', 'Maths', 'English', 'GA', 'Mocks'];
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+let activePick = null, activeMockPick = null, tempMockCounts = {};
+
+function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function saveDB() { try { localStorage.setItem(userDataKey(), JSON.stringify(db)); } catch (e) {} }
+function saveTimerLogs() { try { localStorage.setItem(userTimerKey(), JSON.stringify(timerLogs)); } catch (e) {} }
+function saveProfile() { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); if (profile && profile.name) setActiveUserName(profile.name); } catch (e) {} }
+function saveRange() { try { localStorage.setItem(userRangeKey(), JSON.stringify(rangeConfig)); } catch (e) {} }
+function markTargetSetOnce() { targetSetOnce = true; try { localStorage.setItem(userTargetFlagKey(), '1'); } catch (e) {} }
+function getGaHrs(rec) { return !rec ? 0 : (typeof rec.GA_HRS === 'number' ? rec.GA_HRS : (rec.GA && typeof rec.GA === 'object' ? Number(rec.GA.hrs || 0) : 0)); }
+function getMockData(rec) {
+  const out = { Reasoning: 0, Maths: 0, English: 0, GA: 0, 'Full Mock': 0 };
+  if (!rec) return out;
+  if (rec.MOCK_DATA && typeof rec.MOCK_DATA === 'object') MOCK_SECTIONS.forEach(sec => { out[sec] = Number(rec.MOCK_DATA[sec] || 0); });
+  else if (rec.MOCK) out['Full Mock'] = 1;
+  return out;
+}
+function getMockDayTotal(rec) { return MOCK_SECTIONS.reduce((sum, sec) => sum + (getMockData(rec)[sec] || 0), 0); }
+function fmtHrs(v) { return Number.isInteger(v) ? v : Number(v.toFixed(1)); }
+
+function showStatusPopup(title, msg, isError = false) {
+  document.getElementById('statusPopupIcon').textContent = isError ? '!' : '✓';
+  document.getElementById('statusPopupTitle').textContent = title;
+  document.getElementById('statusPopupMsg').textContent = msg;
+  document.getElementById('statusPopupModal').classList.add('show');
+}
+function closeStatusPopup() { document.getElementById('statusPopupModal').classList.remove('show'); }
+
+function downloadPdfBlob(blob, fileName) {
+  try {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return true;
+  } catch (e) {
+    try {
+      const reader = new FileReader();
+      reader.onload = () => { const w = window.open(reader.result, '_blank'); if (!w) window.location.href = reader.result; };
+      reader.readAsDataURL(blob);
+      return true;
+    } catch (err) { return false; }
+  }
+}
+
+function buildMockSummaryHtml(mockCounts, totalMocks, isPdf = false) {
+  if (totalMocks <= 0) return isPdf ? `<div style="margin-top:4px;color:#0f766e;font-weight:700;">Mock Analysis: 0 mocks</div>` : `<div class="mock-box"><div class="mock-title">Mock Analysis</div><div class="stats-row"><span>Total Mocks</span><span><b>0</b></span></div></div>`;
+  const rows = MOCK_SECTIONS.filter(sec => mockCounts[sec] > 0).map(sec => isPdf ? `<span>${sec}: <b>${mockCounts[sec]}</b></span>` : `<div class="stats-row"><span>${sec}</span><span><b>${mockCounts[sec]}</b></span></div>`).join(isPdf ? ' • ' : '');
+  return isPdf ? `<div style="margin-top:4px;color:#0f766e;"><b>Mock Analysis:</b> ${rows} | <b>Total Mocks: ${totalMocks}</b></div>` : `<div class="mock-box"><div class="mock-title">Mock Analysis (Section-wise)</div>${rows}<div class="stats-total"><span>Total Mocks</span><span>${totalMocks}</span></div></div>`;
+}
+
+function exportData() {
+  const jsonText = JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), activeUser: getActiveUserName(), profile, nameEditsUsed, rangeConfig, targetSetOnce, data: db, timerLogs }, null, 2);
+  downloadPdfBlob(new Blob([jsonText], { type: 'application/json' }), `${getActiveUserName().replace(/[^a-zA-Z0-9_-]+/g, '_') || 'Study_Tracker'}_backup.json`);
+  hasBackedUp = true; try { localStorage.setItem(userBackupKey(), '1'); } catch (e) {}
+  openBackupFallback('export', jsonText);
+}
+function openBackupFallback(mode, jsonText = '') {
+  const ta = document.getElementById('fallbackTextarea'), btn = document.getElementById('fallbackActionBtn');
+  document.getElementById('fallbackTitle').textContent = mode === 'export' ? 'Backup JSON' : 'Restore JSON';
+  ta.value = mode === 'export' ? jsonText : ''; ta.readOnly = mode === 'export';
+  btn.textContent = mode === 'export' ? 'Copy JSON' : 'Restore JSON';
+  btn.onclick = mode === 'export' ? copyFallbackJson : applyFallbackJson;
+  document.getElementById('backupFallbackModal').classList.add('show');
+}
+function closeBackupFallback() { document.getElementById('backupFallbackModal').classList.remove('show'); }
+function copyFallbackJson() { const ta = document.getElementById('fallbackTextarea'); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) {} closeBackupFallback(); showStatusPopup('Backed up', 'JSON copied.'); }
+function applyFallbackJson() {
+  try {
+    const parsed = JSON.parse(document.getElementById('fallbackTextarea').value || '');
+    if (parsed && parsed.data) { db = parsed.data; timerLogs = parsed.timerLogs || []; if (parsed.rangeConfig) rangeConfig = { ...rangeConfig, ...parsed.rangeConfig }; saveDB(); saveTimerLogs(); saveRange(); render(); renderSummaryAndHistory(); }
+    closeBackupFallback(); showStatusPopup('Restored', 'Data restored.');
+  } catch (e) { showStatusPopup('Failed', 'Invalid JSON.', true); }
+}
+function openRestorePasteModal() { openBackupFallback('import'); }
+
+function openPdfChoiceModal() { document.getElementById('pdfChoiceUserText').textContent = `User: ${getActiveUserName()}`; document.getElementById('pdfChoiceModal').classList.add('show'); }
+function closePdfChoiceModal() { document.getElementById('pdfChoiceModal').classList.remove('show'); }
+function runPdfChoice(kind) {
+  closePdfChoiceModal();
+  const text = `MISSION BANK 2027 - ${kind.toUpperCase()} REPORT\nUser: ${getActiveUserName()}\nGenerated: ${new Date().toLocaleString()}`;
+  const blob = new Blob([text], { type: 'application/pdf' });
+  const ok = downloadPdfBlob(blob, `${getActiveUserName().replace(/[^a-zA-Z0-9_-]+/g, '_')}_${kind}.pdf`);
+  showStatusPopup(ok ? 'PDF Ready' : 'Preview Ready', ok ? 'Download started.' : 'Use browser print.');
+}
+
+function todayISO() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; }
+function parseISO(iso) { if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null; const [y, m, d] = iso.split('-').map(Number); return { y, m: m - 1, d }; }
+function formatShortDate(iso) { const p = parseISO(iso); return p ? `${p.d} ${SHORT_MONTHS[p.m]} ${p.y}` : ''; }
+function showTopOtpToast(kind, phone, code) {
+  activeToastKind = kind;
+  document.getElementById('otpToastMsg').textContent = `OTP for +91 ${phone}`;
+  document.getElementById('otpToastCode').textContent = code;
+  document.getElementById('otpToast').classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => document.getElementById('otpToast').classList.remove('show'), 12000);
+}
+function fillOtpFromToast() { const c = demoOtp[activeToastKind] || ''; if (!c) return; document.getElementById(activeToastKind === 'setup' ? 'setupOtp' : 'forgotOtp').value = c; document.getElementById('otpToast').classList.remove('show'); }
+function sendDemoOtp(kind) {
+  const phone = (document.getElementById(kind === 'setup' ? 'setupPhone' : 'forgotPhone').value || '').replace(/\D/g, '');
+  if (!PHONE_REGEX.test(phone)) return;
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  demoOtp[kind] = code; showTopOtpToast(kind, phone, code);
+}
+function applyUserName() {
+  const name = profile && profile.name ? profile.name : getActiveUserName();
+  document.getElementById('userSubtitle').textContent = profile && profile.name ? `${name}'s Tracker` : 'Study Tracker';
+  document.getElementById('timerActiveUserLabel').textContent = `User: ${name}`;
+}
+function saveProfileSetup() {
+  const name = (document.getElementById('setupName').value || '').trim();
+  const phone = (document.getElementById('setupPhone').value || '').replace(/\D/g, '');
+  const pass = (document.getElementById('setupPass').value || '').trim();
+  const otp = (document.getElementById('setupOtp').value || '').trim();
+  const err = document.getElementById('setupErr');
+  if (!name || !PHONE_REGEX.test(phone) || !PIN_REGEX.test(pass) || !demoOtp.setup || otp !== demoOtp.setup) { err.textContent = 'Check all fields and OTP.'; return; }
+  profile = { name, phone, password: pass }; saveProfile(); loadActiveUserState(); isUnlocked = true;
+  document.getElementById('setupModal').classList.remove('show');
+  document.getElementById('profileCreatedModal').classList.add('show');
+  applyUserName(); render();
+}
+function proceedToFirstTarget() { document.getElementById('profileCreatedModal').classList.remove('show'); openRangeModal(true); }
+function unlockApp() {
+  const pass = (document.getElementById('unlockPass').value || '').trim();
+  if (!profile || pass !== profile.password) { document.getElementById('unlockErr').textContent = 'Wrong PIN.'; return; }
+  isUnlocked = true; document.getElementById('lockScreen').classList.remove('show');
+}
+function openNameEditModal() { document.getElementById('editNameInput').value = profile ? profile.name : ''; document.getElementById('nameEditModal').classList.add('show'); }
+function closeNameEditModal() { document.getElementById('nameEditModal').classList.remove('show'); }
+function saveEditedName() { const n = (document.getElementById('editNameInput').value || '').trim(); if (!n) return; if (!profile) profile = { name: n, phone: '', password: '' }; else profile.name = n; saveProfile(); applyUserName(); closeNameEditModal(); }
+function openResetModal() { document.getElementById('resetModal').classList.add('show'); }
+function closeResetModal() { document.getElementById('resetModal').classList.remove('show'); }
+function submitResetPassword() { closeResetModal(); if (!hasBackedUp) document.getElementById('backupReminderModal').classList.add('show'); else executeFullReset(); }
+function closeBackupReminder() { document.getElementById('backupReminderModal').classList.remove('show'); }
+function backupThenReset() { exportData(); closeBackupReminder(); executeFullReset(); }
+function executeFullReset() { localStorage.clear(); db = {}; timerLogs = []; profile = null; rangeConfig = { startDate: '', endDate: '2027-09-30', startLocked: false }; closeBackupReminder(); applyUserName(); render(); document.getElementById('setupModal').classList.add('show'); }
+function openForgotModal(src) { forgotSource = src; document.getElementById('forgotModal').classList.add('show'); }
+function closeForgotModal() { document.getElementById('forgotModal').classList.remove('show'); }
+function resetPasswordByVerification() { const p = (document.getElementById('forgotNewPass').value || '').trim(); if (profile && PIN_REGEX.test(p)) { profile.password = p; saveProfile(); } closeForgotModal(); }
+
+function getFloorDate() {
+  return todayISO();
+}
+
+function hasAnyTrackedEntry() {
+  return Object.values(db || {}).some(rec => {
+    if (!rec || typeof rec !== 'object') return false;
+    const subjDone = SUBJECTS.some(s => rec[s] && (rec[s].status === 'done' || rec[s].status === 'miss'));
+    return subjDone || !!rec.GA || getMockDayTotal(rec) > 0;
+  });
+}
+
+function syncStartLockState() {
+  const floor = getFloorDate();
+  if (hasAnyTrackedEntry() && rangeConfig.startDate) {
+    rangeConfig.startLocked = true;
+    saveRange();
+  }
+  const locked = !!rangeConfig.startLocked;
+  const wrap = document.getElementById('startRangeWrap');
+  const card = document.getElementById('startRangeCard');
+  const startInp = document.getElementById('startDateInput');
+  const endInp = document.getElementById('endDateInput');
+  if (wrap) wrap.classList.toggle('is-locked', locked);
+  if (card) card.classList.toggle('locked', locked);
+  if (startInp) {
+    startInp.min = floor;
+    startInp.disabled = locked;
+  }
+  if (endInp) {
+    const minEnd = (rangeConfig.startDate && rangeConfig.startDate > floor) ? rangeConfig.startDate : floor;
+    endInp.min = minEnd;
+  }
+  const stEl = document.getElementById('startStatusText');
+  const enEl = document.getElementById('endStatusText');
+  if (stEl) stEl.textContent = locked ? `Locked: ${formatShortDate(rangeConfig.startDate)} (data added)` : (rangeConfig.startDate ? `Set: ${formatShortDate(rangeConfig.startDate)} (min ${formatShortDate(floor)})` : `Not set (min ${formatShortDate(floor)})`);
+  if (enEl) enEl.textContent = `Target: ${formatShortDate(rangeConfig.endDate) || '30 Nov 2027'} (min ${formatShortDate(floor)})`;
+}
+
+function applyTargetLabel() {
+  const floor = getFloorDate();
+  const s = rangeConfig.startDate ? formatShortDate(rangeConfig.startDate) : formatShortDate(floor);
+  const e = rangeConfig.endDate ? formatShortDate(rangeConfig.endDate) : '30 Nov 2027';
+  document.getElementById('targetRangeText').textContent = `Target: ${s} to ${e}`;
+}
+
+function openRangeModal(firstTime = false) {
+  const floor = getFloorDate();
+  const startInp = document.getElementById('startDateInput');
+  const endInp = document.getElementById('endDateInput');
+  startInp.value = (rangeConfig.startDate && rangeConfig.startDate >= floor) ? rangeConfig.startDate : floor;
+  endInp.value = (rangeConfig.endDate && rangeConfig.endDate >= floor) ? rangeConfig.endDate : '2027-11-30';
+  syncStartLockState();
+  document.getElementById('rangeDoneBtn').style.display = firstTime ? 'block' : 'none';
+  document.getElementById('rangeCloseBtn').style.display = firstTime ? 'none' : 'block';
+  document.getElementById('rangeModal').classList.add('show');
+}
+function closeRangeModal() { document.getElementById('rangeModal').classList.remove('show'); }
+function finishRangeModal() {
+  const floor = getFloorDate();
+  const sVal = document.getElementById('startDateInput').value;
+  const eVal = document.getElementById('endDateInput').value;
+  if (!rangeConfig.startLocked) {
+    if (!sVal || sVal < floor) {
+      showStatusPopup('Invalid Start Date', `Start date ${formatShortDate(floor)} se pehle nahi ho sakti.`, true);
+      return;
+    }
+    rangeConfig.startDate = sVal;
+  }
+  if (!eVal || eVal < floor || (rangeConfig.startDate && eVal < rangeConfig.startDate)) {
+    showStatusPopup('Invalid End Date', `End date ${formatShortDate(floor)} aur start date ke baad ki honi chahiye.`, true);
+    return;
+  }
+  rangeConfig.endDate = eVal;
+  markTargetSetOnce(); saveRange(); syncStartLockState(); const _floor = todayISO();
+const _sInp = document.getElementById('startDateInput');
+const _eInp = document.getElementById('endDateInput');
+if (_sInp) _sInp.min = _floor;
+if (_eInp) _eInp.min = _floor;
+applyTargetLabel(); updateCountdown(); render(); closeRangeModal();
+}
+function showStartLockNotice() { document.getElementById('lockNoticeModal').classList.add('show'); }
+function closeLockNotice() { document.getElementById('lockNoticeModal').classList.remove('show'); }
+function setStartDate() {
+  const floor = getFloorDate();
+  if (rangeConfig.startLocked || hasAnyTrackedEntry()) {
+    rangeConfig.startLocked = true;
+    saveRange();
+    syncStartLockState();
+    showStartLockNotice();
+    return;
+  }
+  const val = document.getElementById('startDateInput').value;
+  if (!val || val < floor) {
+    showStatusPopup('Invalid Start Date', `Start date ${formatShortDate(floor)} se pehle nahi ho sakti.`, true);
+    document.getElementById('startDateInput').value = floor;
+    return;
+  }
+  rangeConfig.startDate = val;
+  if (!rangeConfig.endDate || rangeConfig.endDate < val) rangeConfig.endDate = val;
+  markTargetSetOnce(); saveRange(); syncStartLockState(); applyTargetLabel(); updateCountdown(); render();
+}
+function setEndDate() {
+  const floor = getFloorDate();
+  const val = document.getElementById('endDateInput').value;
+  const minAllowed = (rangeConfig.startDate && rangeConfig.startDate > floor) ? rangeConfig.startDate : floor;
+  if (!val || val < floor) {
+    showStatusPopup('Invalid End Date', `End date ${formatShortDate(floor)} ke aage ki honi chahiye.`, true);
+    document.getElementById('endDateInput').value = minAllowed;
+    return;
+  }
+  if (rangeConfig.startDate && val < rangeConfig.startDate) {
+    showStatusPopup('Invalid End Date', 'End date start date se pehle nahi ho sakti.', true);
+    return;
+  }
+  rangeConfig.endDate = val;
+  markTargetSetOnce(); saveRange(); syncStartLockState(); applyTargetLabel(); updateCountdown(); render();
+}
+function updateCountdown() {
+  const end = parseISO(rangeConfig.endDate) || { y: 2027, m: 10, d: 30 };
+  const diff = Math.max(0, new Date(end.y, end.m, end.d, 23, 59, 59).getTime() - Date.now());
+  document.getElementById('cdDays').innerHTML = `${Math.floor(diff / 86400000)} <span class="cd-unit">Days</span>`;
+  document.getElementById('cdSub').innerHTML = `<span>${Math.floor(diff / 3600000).toLocaleString('en-US')} <span class="cd-unit">(h)</span></span><span class="cd-sep">•</span><span>${Math.floor(diff / 60000).toLocaleString('en-US')} <span class="cd-unit">(m)</span></span><span class="cd-sep">•</span><span>${Math.floor(diff / 1000).toLocaleString('en-US')} <span class="cd-unit">(s)</span></span>`;
+}
+setInterval(updateCountdown, 1000);
+applyTargetLabel(); updateCountdown();
+
+function getMonthsForRange() {
+  const start = parseISO(rangeConfig.startDate) || { y: 2026, m: 11, d: 30 };
+  const end = parseISO(rangeConfig.endDate) || { y: 2027, m: 10, d: 30 };
+  const startYM = start.y * 12 + start.m, endYM = Math.max(startYM, end.y * 12 + end.m);
+  const list = [];
+  for (let ym = startYM; ym <= endYM; ym++) {
+    const year = Math.floor(ym / 12), monthIdx = ym % 12;
+    const totalDays = new Date(year, monthIdx + 1, 0).getDate();
+    const sDay = ym === startYM ? start.d : 1, eDay = ym === endYM ? Math.min(totalDays, end.d) : totalDays;
+    const days = []; for (let d = sDay; d <= eDay; d++) days.push(d);
+    list.push({ key: `${year}-${String(monthIdx + 1).padStart(2, '0')}`, year, id: monthIdx, name: MONTH_NAMES[monthIdx], days });
+  }
+  return list;
+}
+function dateKeyFromObj(mo, d) { return `${mo.year}-${String(mo.id + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
+function getCalendarWeeksFromDays(year, monthIdx, dayList) {
+  const map = new Map();
+  dayList.forEach(d => {
+    const dt = new Date(year, monthIdx, d), weekStart = new Date(year, monthIdx, d - dt.getDay());
+    const k = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, '0')}-${String(weekStart.getDate()).padStart(2, '0')}`;
+    const weekNum = Math.floor((d + new Date(year, monthIdx, 1).getDay() - 1) / 7) + 1;
+    if (!map.has(k)) map.set(k, { weekNum, days: [] });
+    map.get(k).days.push(d);
+  });
+  return Array.from(map.values());
+}
+function isDayFilledForMonth(mo, d) { const rec = db[dateKeyFromObj(mo, d)]; return !!(rec && SUBJECTS.every(s => rec[s] && (rec[s].status === 'done' || rec[s].status === 'miss'))); }
+function isWeekCompleteForMonth(mo, days) { return days.every(d => isDayFilledForMonth(mo, d)); }
+function isMonthCompleteForObj(mo) { return mo.days.every(d => isDayFilledForMonth(mo, d)); }
+function calcStatsForMonth(mo, days) {
+  const hrs = { Reasoning: 0, Maths: 0, English: 0, GA: 0 }, mockCounts = { Reasoning: 0, Maths: 0, English: 0, GA: 0, 'Full Mock': 0 };
+  let totalDone = 0, filledBoxes = 0, totalMocks = 0;
+  const totalPossible = days.length * 3;
+  days.forEach(d => {
+    const rec = db[dateKeyFromObj(mo, d)] || {}, md = getMockData(rec);
+    MOCK_SECTIONS.forEach(sec => { mockCounts[sec] += md[sec] || 0; totalMocks += md[sec] || 0; });
+    const gaH = getGaHrs(rec); if (rec.GA && gaH > 0) hrs.GA += gaH;
+    SUBJECTS.forEach(s => { if (rec[s] && (rec[s].status === 'done' || rec[s].status === 'miss')) { filledBoxes++; if (rec[s].status === 'done') { totalDone++; hrs[s] += rec[s].hrs || 0; } } });
+  });
+  return { hrs, totalHrs: hrs.Reasoning + hrs.Maths + hrs.English + hrs.GA, mockCounts, totalMocks, pct: totalPossible ? Math.round((totalDone / totalPossible) * 100) : 0, fillPct: totalPossible ? Math.round((filledBoxes / totalPossible) * 100) : 0 };
+}
+function calcStreak() {
+  let streak = 0;
+  for (const mo of getMonthsForRange()) for (const d of mo.days) {
+    const rec = db[dateKeyFromObj(mo, d)];
+    if (rec && (SUBJECTS.some(s => rec[s] && rec[s].status === 'done') || !!rec.GA || getMockDayTotal(rec) > 0)) streak++;
+    else if (rec && SUBJECTS.every(s => rec[s] && rec[s].status === 'miss')) streak = 0;
+  }
+  document.getElementById('streakBadge').textContent = `🔥 ${streak} Day${streak === 1 ? '' : 's'}`;
+}
+
+function openModalByKey(mKey, d, subject) {
+  const mo = getMonthsForRange().find(x => x.key === mKey); if (!mo) return;
+  activePick = { mo, d, subject };
+  document.getElementById('mSubject').textContent = subject === 'GA' ? 'GA (Hours)' : subject;
+  document.getElementById('mDate').textContent = `${d} ${mo.name} ${mo.year}`;
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal() { document.getElementById('modal').classList.remove('show'); activePick = null; }
+function saveEntry(status, hrs) {
+  if (!activePick) return;
+  const k = dateKeyFromObj(activePick.mo, activePick.d); if (!db[k]) db[k] = {};
+  if (activePick.subject === 'GA') { db[k].GA = status === 'done'; db[k].GA_HRS = status === 'done' ? hrs : 0; }
+  else { db[k][activePick.subject] = { status, hrs }; } if (rangeConfig.startDate) { rangeConfig.startLocked = true; saveRange(); }
+  saveDB(); closeModal(); render();
+}
+
+function openMockModal(mKey, d) {
+  const mo = getMonthsForRange().find(x => x.key === mKey); if (!mo) return;
+  activeMockPick = { mo, d }; tempMockCounts = getMockData(db[dateKeyFromObj(mo, d)] || {});
+  document.getElementById('mockDate').textContent = `${d} ${mo.name} ${mo.year}`; renderMockModalSections();
+  document.getElementById('mockModal').classList.add('show');
+}
+function renderMockModalSections() {
+  let total = 0;
+  document.getElementById('mockSectionsContainer').innerHTML = MOCK_SECTIONS.map(sec => {
+    const val = tempMockCounts[sec] || 0; total += val;
+    return `<div class="mock-sec-row"><span class="mock-sec-name">${sec}</span><div class="mock-cnt-grid">${MOCK_COUNT_OPTS.map(o => `<button type="button" class="mc-btn ${val === o.val ? 'selected' : ''}" onclick="setTempMockCount('${sec}',${o.val})">${o.label}</button>`).join('')}</div></div>`;
+  }).join('');
+  document.getElementById('mockModalTotal').textContent = String(total);
+}
+function setTempMockCount(sec, val) { tempMockCounts[sec] = val; renderMockModalSections(); }
+function saveMockEntry() { if (!activeMockPick) return; const k = dateKeyFromObj(activeMockPick.mo, activeMockPick.d); if (!db[k]) db[k] = {}; db[k].MOCK_DATA = { ...tempMockCounts }; db[k].MOCK = MOCK_SECTIONS.reduce((a, b) => a + (tempMockCounts[b] || 0), 0) > 0; if (rangeConfig.startDate) rangeConfig.startLocked = true; saveRange(); saveDB(); closeMockModal(); render(); }
+function clearMockEntry() { if (!activeMockPick) return; const k = dateKeyFromObj(activeMockPick.mo, activeMockPick.d); if (!db[k]) db[k] = {}; db[k].MOCK = false; db[k].MOCK_DATA = { Reasoning: 0, Maths: 0, English: 0, GA: 0, 'Full Mock': 0 }; saveDB(); closeMockModal(); render(); }
+function closeMockModal() { document.getElementById('mockModal').classList.remove('show'); activeMockPick = null; }
+function toggleQuickByKey(mKey, d, field) { if (field === 'GA') return openModalByKey(mKey, d, 'GA'); if (field === 'MOCK') return openMockModal(mKey, d); }
+function toggleMonthAnalysis(e, mKey) { e.stopPropagation(); uiState.monthAnalysis[mKey] = !uiState.monthAnalysis[mKey]; render(); }
+
+function render() {
+  calcStreak();
+  const app = document.getElementById('app'); app.innerHTML = '';
+  let prevMonthDone = true;
+  getMonthsForRange().forEach(mo => {
+    const mDone = isMonthCompleteForObj(mo), isActive = prevMonthDone && !mDone, isLocked = !prevMonthDone;
+    const card = document.createElement('div'); card.className = `month-card ${isActive ? 'is-active' : ''} ${isLocked ? 'is-locked' : ''}`;
+    const mStats = calcStatsForMonth(mo, mo.days);
+    const defaultMonthOpen = prevMonthDone && !mDone;
+    const monthOpen = prevMonthDone && (uiState.months[mo.key] !== undefined ? uiState.months[mo.key] : defaultMonthOpen);
+    const badgeHTML = mDone ? `<span class="month-badge done" onclick="toggleMonthAnalysis(event,'${mo.key}')">✅ ${mStats.pct}% • ${fmtHrs(mStats.totalHrs)}h</span>` : (isLocked ? `<span class="month-badge waiting">⏳ Locked</span>` : `<span class="month-badge">Active</span>`);
+
+    const mHeader = document.createElement('div'); mHeader.className = 'month-header';
+    mHeader.innerHTML = `<div class="month-title">${mo.name} ${mo.year}</div><div class="month-right">${badgeHTML}<span class="arrow-btn">${prevMonthDone ? (monthOpen ? '▲' : '▼') : '🔒'}</span></div>`;
+    if (prevMonthDone) mHeader.onclick = () => { uiState.months[mo.key] = !(uiState.months[mo.key] !== undefined ? uiState.months[mo.key] : defaultMonthOpen); render(); };
+    card.appendChild(mHeader);
+
+    const prog = document.createElement('div'); prog.className = 'progress-track';
+    prog.innerHTML = `<div class="progress-fill" style="width:${mDone ? 100 : (isLocked ? 0 : mStats.fillPct)}%"></div>`;
+    card.appendChild(prog);
+
+    if (mDone && uiState.monthAnalysis[mo.key]) {
+      const maDiv = document.createElement('div'); maDiv.className = 'month-analysis';
+      const mSum = mStats.totalHrs || 1;
+      const gaRow = mStats.hrs.GA > 0 ? `<div class="ma-row"><b>GA</b><span>${Math.round((mStats.hrs.GA / mSum) * 100)}% (${fmtHrs(mStats.hrs.GA)} hrs)</span></div>` : '';
+      maDiv.innerHTML = `<div class="ma-title">${mo.name} ${mo.year} — Monthly Analysis</div>` +
+        `<div class="ma-row"><b>Reasoning</b><span>${Math.round((mStats.hrs.Reasoning / mSum) * 100)}% (${fmtHrs(mStats.hrs.Reasoning)} hrs)</span></div>` +
+        `<div class="ma-row"><b>Maths</b><span>${Math.round((mStats.hrs.Maths / mSum) * 100)}% (${fmtHrs(mStats.hrs.Maths)} hrs)</span></div>` +
+        `<div class="ma-row"><b>English</b><span>${Math.round((mStats.hrs.English / mSum) * 100)}% (${fmtHrs(mStats.hrs.English)} hrs)</span></div>` +
+        gaRow + `<div class="stats-total"><span>Month Total Study</span><span>${fmtHrs(mStats.totalHrs)} hrs</span></div>` + buildMockSummaryHtml(mStats.mockCounts, mStats.totalMocks, false);
+      card.appendChild(maDiv);
+    }
+
+    if (monthOpen) {
+      let prevWeekDone = true;
+      getCalendarWeeksFromDays(mo.year, mo.id, mo.days).forEach((wk, wIdx) => {
+        const days = wk.days, wDone = isWeekCompleteForMonth(mo, days), wUnlocked = prevWeekDone;
+        const defaultWeekOpen = wUnlocked && !wDone, wKey = `${mo.key}-w${wk.weekNum}-${wIdx}`;
+        const weekOpen = wUnlocked && (uiState.weeks[wKey] !== undefined ? uiState.weeks[wKey] : defaultWeekOpen);
+        const wBlock = document.createElement('div'); wBlock.className = 'week-block';
+        const header = document.createElement('div'); header.className = 'week-header';
+        header.innerHTML = `<div class="week-title">Week ${wk.weekNum} (${days[0]}–${days[days.length - 1]} ${mo.name.slice(0, 3)})</div><div class="week-right"><span class="week-status">${wDone ? '✅ Done' : (wUnlocked ? '🟢 Open' : '🔒 Locked')}</span><span class="arrow-btn">${wUnlocked ? (weekOpen ? '▲' : '▼') : '🔒'}</span></div>`;
+        if (wUnlocked) header.onclick = () => { uiState.weeks[wKey] = !(uiState.weeks[wKey] !== undefined ? uiState.weeks[wKey] : defaultWeekOpen); render(); };
+        wBlock.appendChild(header);
+
+        if (weekOpen) {
+          const headRow = document.createElement('div'); headRow.className = 'day-row head';
+          headRow.innerHTML = `<div>Day</div><div>Reason</div><div>Maths</div><div>English</div><div>GA / Mock</div>`;
+          wBlock.appendChild(headRow);
+          days.forEach(d => {
+            const rec = db[dateKeyFromObj(mo, d)] || {}, dt = new Date(mo.year, mo.id, d), mockDayTotal = getMockDayTotal(rec);
+            let html = `<div class="day-label">${d} ${DAY_NAMES[dt.getDay()]}</div>`;
+            SUBJECTS.forEach(s => { const e = rec[s]; let cls = 'box', txt = ''; if (e && e.status === 'done') { cls += ' done'; txt = '✅'; } else if (e && e.status === 'miss') { cls += ' miss'; txt = '❌'; } html += `<div class="${cls}" onclick="openModalByKey('${mo.key}',${d},'${s}')">${txt}</div>`; });
+            html += `<div class="quick-toggles"><button class="q-btn ${rec.GA ? 'active' : ''}" onclick="toggleQuickByKey('${mo.key}',${d},'GA')">GA</button><button class="q-btn mock ${mockDayTotal > 0 ? 'active' : ''}" onclick="toggleQuickByKey('${mo.key}',${d},'MOCK')">${mockDayTotal > 0 ? `M(${mockDayTotal})` : 'Mock'}</button></div>`;
+            const row = document.createElement('div'); row.className = 'day-row'; row.innerHTML = html; wBlock.appendChild(row);
+          });
+        }
+
+        if (wDone) {
+          const aOpen = !!uiState.analysis[wKey];
+          const wrap = document.createElement('div'); wrap.className = 'analysis-toggle-wrap';
+          wrap.innerHTML = `<button class="analysis-btn" onclick="uiState.analysis['${wKey}']=!uiState.analysis['${wKey}'];render();">${aOpen ? '▲ Hide Analysis' : '▼ Analysis'}</button>`;
+          wBlock.appendChild(wrap);
+          if (aOpen) {
+            const st = calcStatsForMonth(mo, days), sumHrs = st.totalHrs || 1;
+            const gaRow = st.hrs.GA > 0 ? `<div class="stats-row"><span>GA</span><span><b>${Math.round((st.hrs.GA / sumHrs) * 100)}%</b> (${fmtHrs(st.hrs.GA)} hrs)</span></div>` : '';
+            const statsDiv = document.createElement('div'); statsDiv.className = 'stats-box';
+            statsDiv.innerHTML = `<div style="font-weight:700;color:#7dd3fc;margin-bottom:4px;">Week ${wk.weekNum} Analysis</div>` +
+              `<div class="stats-row"><span>Reasoning</span><span><b>${Math.round((st.hrs.Reasoning / sumHrs) * 100)}%</b> (${fmtHrs(st.hrs.Reasoning)} hrs)</span></div>` +
+              `<div class="stats-row"><span>Maths</span><span><b>${Math.round((st.hrs.Maths / sumHrs) * 100)}%</b> (${fmtHrs(st.hrs.Maths)} hrs)</span></div>` +
+              `<div class="stats-row"><span>English</span><span><b>${Math.round((st.hrs.English / sumHrs) * 100)}%</b> (${fmtHrs(st.hrs.English)} hrs)</span></div>` +
+              gaRow + `<div class="stats-total"><span>Total Study</span><span>${fmtHrs(st.totalHrs)} hrs</span></div>` + buildMockSummaryHtml(st.mockCounts, st.totalMocks, false);
+            wBlock.appendChild(statsDiv);
+          }
+        }
+        card.appendChild(wBlock); prevWeekDone = wDone;
+      });
+    }
+    app.appendChild(card); prevMonthDone = mDone;
+  });
+}
+
+/* Timer */
+let mode = 'stopwatch', selectedSection = 'Reasoning', running = false, rafId = null, startPerf = 0, swElapsedMs = 0, cdSetMs = 20 * 60 * 1000, cdRemainingMs = cdSetMs, cdElapsedMs = 0, hasHoursMode = false;
+let selectMode = false, selectedIds = new Set(), bothSelectMode = false, bothSelectedIds = new Set();
+function openTimerModal() { applyUserName(); renderChips(); renderHistoryActions(); updateDisplays(); renderSummaryAndHistory(); document.getElementById('timerModalPage').classList.add('show'); }
+function closeTimerModal() { document.getElementById('timerModalPage').classList.remove('show'); }
+function todayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function fmtClock(ms, showHours = false) {
+  const safe = Math.max(0, Math.floor(ms)), totalSec = Math.floor(safe / 1000), centis = Math.floor((safe % 1000) / 10);
+  if (showHours) return `${String(Math.floor(totalSec / 3600)).padStart(2, '0')}:${String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}:${String(centis).padStart(2, '0')}`;
+  return `${String(Math.floor(totalSec / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}:${String(centis).padStart(2, '0')}`;
+}
+function renderChips() { document.getElementById('sectionChips').innerHTML = TIMER_SECTIONS.map(sec => `<button class="chip ${sec === selectedSection ? 'active' : ''}" onclick="selectSection('${sec}')">${sec}</button>`).join(''); }
+function selectSection(sec) { selectedSection = sec; renderChips(); updateDisplays(); }
+function switchMode(nextMode) { if (running) pauseTimer(); mode = nextMode; document.getElementById('tabStopwatch').classList.toggle('active', mode === 'stopwatch'); document.getElementById('tabCountdown').classList.toggle('active', mode === 'countdown'); document.getElementById('countdownControls').style.display = mode === 'countdown' ? 'block' : 'none'; updateDisplays(); renderSummaryAndHistory(); }
+function applyManualCountdown() {
+  if (running) pauseTimer();
+  const hr = parseInt(document.getElementById('inHr').value || '0', 10) || 0, m = parseInt(document.getElementById('inMin').value || '0', 10) || 0, s = parseInt(document.getElementById('inSec').value || '0', 10) || 0, cs = parseInt(document.getElementById('inMs').value || '0', 10) || 0;
+  hasHoursMode = hr > 0; cdSetMs = (hr * 3600 + m * 60 + s) * 1000 + cs * 10; cdRemainingMs = cdSetMs; cdElapsedMs = 0; updateDisplays();
+}
+function toggleStartPause() { if (running) pauseTimer(); else startTimer(); }
+function startTimer() { if (running) return; if (mode === 'countdown' && cdRemainingMs <= 0) { applyManualCountdown(); if (cdRemainingMs <= 0) return; } running = true; startPerf = performance.now(); document.getElementById('startBtn').textContent = 'Running...'; document.getElementById('miniToggleBtn').textContent = '⏸'; tick(); }
+function pauseTimer() { if (!running) return; const delta = performance.now() - startPerf; if (mode === 'stopwatch') swElapsedMs += delta; else { cdRemainingMs = Math.max(0, cdRemainingMs - delta); cdElapsedMs += delta; } running = false; cancelAnimationFrame(rafId); document.getElementById('startBtn').textContent = 'Start'; document.getElementById('miniToggleBtn').textContent = '▶'; updateDisplays(); }
+function resetTimer(autoSave = true) { if (running) pauseTimer(); const ms = mode === 'stopwatch' ? Math.floor(swElapsedMs) : Math.floor(cdElapsedMs); if (autoSave && ms > 0) appendLog(ms); swElapsedMs = 0; cdElapsedMs = 0; cdRemainingMs = cdSetMs; document.getElementById('startBtn').textContent = 'Start'; document.getElementById('miniToggleBtn').textContent = '▶'; updateDisplays(); renderSummaryAndHistory(); }
+function appendLog(msToSave) { const now = new Date(); timerLogs.unshift({ id: Date.now() + Math.random(), user: getActiveUserName(), date: todayKey(), time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), mode, section: selectedSection, ms: msToSave }); saveTimerLogs(); }
+function tick() { if (!running) return; const delta = performance.now() - startPerf; if (mode === 'countdown') { const r = cdRemainingMs - delta; if (r <= 0) { pauseTimer(); appendLog(Math.floor(cdSetMs)); cdRemainingMs = cdSetMs; cdElapsedMs = 0; renderSummaryAndHistory(); return; } updateDisplays(r); } else updateDisplays(swElapsedMs + delta); rafId = requestAnimationFrame(tick); }
+function openBothModal() { renderBothModal(); document.getElementById('bothModal').classList.add('show'); }
+function closeBothModal() { document.getElementById('bothModal').classList.remove('show'); }
+function toggleBothSelectMode() { bothSelectMode = !bothSelectMode; bothSelectedIds.clear(); renderBothModal(); }
+function renderBothModal() {
+  const totals = { All: 0, Reasoning: 0, Maths: 0, English: 0, GA: 0, Mocks: 0 };
+  timerLogs.forEach(x => { totals.All += x.ms || 0; if (totals[x.section] !== undefined && x.section !== 'All') totals[x.section] += x.ms || 0; });
+  document.getElementById('bothSummaryGrid').innerHTML = TIMER_SECTIONS.map(sec => `<div class="stat-tile"><div class="stat-k">${sec}</div><div class="stat-v">${fmtClock(totals[sec] || 0, (totals[sec] || 0) >= 3600000)}</div></div>`).join('');
+  document.getElementById('bothHistoryList').innerHTML = timerLogs.length ? timerLogs.map(x => `<div class="log-item"><div style="flex:1;"><div class="log-sub">${escapeHtml(x.section)} (${escapeHtml(x.mode)})</div><div class="log-meta">${escapeHtml(x.date)} • ${escapeHtml(x.time)}</div></div><div class="log-dur">${fmtClock(x.ms, (x.ms || 0) >= 3600000)}</div></div>`).join('') : `<div class="empty">No logs yet.</div>`;
+}
+function toggleSelectMode() { selectMode = !selectMode; selectedIds.clear(); renderHistoryActions(); renderSummaryAndHistory(); }
+function renderHistoryActions() { document.getElementById('historyActions').innerHTML = `<button class="icon-del-btn" onclick="toggleSelectMode()">✕</button>`; }
+function updateDisplays(overrideMs) {
+  const val = overrideMs !== undefined ? overrideMs : (mode === 'stopwatch' ? swElapsedMs : cdRemainingMs);
+  const f = fmtClock(val, mode === 'countdown' && hasHoursMode);
+  document.getElementById('clockDisplay').textContent = f;
+  document.getElementById('clockSub').textContent = `${mode === 'stopwatch' ? 'Stopwatch' : 'Countdown'} • ${selectedSection}`;
+  document.getElementById('miniTag').textContent = `${getActiveUserName()} • ${selectedSection}`;
+  document.getElementById('miniTime').textContent = f;
+}
+function renderSummaryAndHistory() {
+  const filtered = timerLogs.filter(x => x.mode === mode);
+  const totals = { All: 0, Reasoning: 0, Maths: 0, English: 0, GA: 0, Mocks: 0 };
+  filtered.forEach(x => { totals.All += x.ms || 0; if (totals[x.section] !== undefined && x.section !== 'All') totals[x.section] += x.ms || 0; });
+  document.getElementById('summaryGrid').innerHTML = TIMER_SECTIONS.map(sec => `<div class="stat-tile"><div class="stat-k">${sec}</div><div class="stat-v">${fmtClock(totals[sec] || 0, (totals[sec] || 0) >= 3600000)}</div></div>`).join('');
+  document.getElementById('historyList').innerHTML = filtered.length ? filtered.map(x => `<div class="log-item"><div style="flex:1;"><div class="log-sub">${escapeHtml(x.section)}</div><div class="log-meta">${escapeHtml(x.date)} • ${escapeHtml(x.time)}</div></div><div class="log-dur">${fmtClock(x.ms, (x.ms || 0) >= 3600000)}</div></div>`).join('') : `<div class="empty">No ${mode} logs yet.</div>`;
+}
+function activateFloatingMini() { document.getElementById('miniOverlay').classList.add('show'); updateDisplays(); }
+function closeMiniOverlay() { document.getElementById('miniOverlay').classList.remove('show'); }
+
+applyUserName(); render(); renderChips(); renderHistoryActions(); updateDisplays(); renderSummaryAndHistory();
+if (!profile) document.getElementById('setupModal').classList.add('show');
+else if (!targetSetOnce) { isUnlocked = true; document.getElementById('profileCreatedModal').classList.add('show'); }
+else if (!isUnlocked) document.getElementById('lockScreen').classList.add('show');
+</script>
+</body>
+</html>
