@@ -18,12 +18,12 @@ jobs:
 
       - uses: android-actions/setup-android@v3
         with:
-          api-level: 34
-          build-tools: 34.0.0
+          accept-android-sdk-licenses: true
 
       - name: Accept SDK Licenses
         run: |
-          yes | sdkmanager --licenses || true
+          mkdir -p "$ANDROID_HOME/licenses"
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses || true
 
       - name: Prepare Android Structure
         run: |
