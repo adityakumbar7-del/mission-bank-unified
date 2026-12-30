@@ -957,27 +957,93 @@ function closePdfPrintLayer() {
   if (layer) layer.remove();
 }
 
+window.importNativeOverlayLogs = function(rawJson) {
+  try {
+    const incoming = JSON.parse(rawJson || '[]');
+    if (!Array.isArray(incoming) || !incoming.length) return;
+    const u = getActiveUserName();
+    incoming.forEach(item => {
+      timerLogs.unshift({
+        id: item.id || (Date.now() + Math.random()),
+        user: u,
+        date: item.date || todayKey(),
+        time: item.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        mode: item.mode || 'stopwatch',
+        section: item.section || selectedSection || 'Reasoning',
+        ms: Number(item.ms || 0)
+      });
+    });
+    saveTimerLogs();
+    renderSummaryAndHistory();
+  } catch (e) {}
+};
+
 function runPdfChoice(kind) {
   closePdfChoiceModal();
+  const userName = getActiveUserName() || 'Aditya';
+  const safeUser = userName.replace(/[^a-zA-Z0-9_-]+/g, '_');
+  const fileName = `${safeUser}_Mission_Bank_2027.pdf`;
+  const lines = [];
+
+  lines.push({ type: 'meta', text: `Profile: ${userName} | Generated: ${new Date().toLocaleString()}` });
+
+  let overallReason = 0, overallMaths = 0, overallEng = 0, overallGa = 0, overallMocks = 0, completedDays = 0;
+
+  getMonthsForRange().forEach(mo => {
+    const mStats = calcStatsForMonth(mo, mo.days);
+    lines.push({ type: 'heading', text: `=== ${mo.name} ${mo.year} ===` });
+
+    getCalendarWeeksFromDays(mo.year, mo.id, mo.days).forEach(wk => {
+      const wSt = calcStatsForMonth(mo, wk.days);
+      lines.push({
+        type: 'analysis',
+        text: `Week ${wk.weekNum} (${wk.days[0]}–${wk.days[wk.days.length - 1]} ${mo.name.slice(0, 3)}) | Total: ${fmtHrs(wSt.totalHrs)}h | Mocks: ${wSt.totalMocks}`
+      });
+      wk.days.forEach(d => {
+        const rec = db[dateKeyFromObj(mo, d)] || {};
+        const r = rec.Reasoning ? (rec.Reasoning.status === 'done' ? `✓(${rec.Reasoning.hrs}h)` : '✗') : '-';
+        const m = rec.Maths ? (rec.Maths.status === 'done' ? `✓(${rec.Maths.hrs}h)` : '✗') : '-';
+        const e = rec.English ? (rec.English.status === 'done' ? `✓(${rec.English.hrs}h)` : '✗') : '-';
+        const gaH = getGaHrs(rec);
+        const mkTotal = getMockDayTotal(rec);
+        if (rec.Reasoning?.status === 'done') overallReason += rec.Reasoning.hrs || 0;
+        if (rec.Maths?.status === 'done') overallMaths += rec.Maths.hrs || 0;
+        if (rec.English?.status === 'done') overallEng += rec.English.hrs || 0;
+        overallGa += gaH;
+        overallMocks += mkTotal;
+        if (isDayFilledForMonth(mo, d)) completedDays++;
+        lines.push({
+          type: 'row',
+          text: `  ${d} ${mo.name.slice(0, 3)} | R:${r} | M:${m} | E:${e} | GA:${gaH}h | Mock:${mkTotal}`
+        });
+      });
+      lines.push({
+        type: 'row',
+        text: `  Week ${wk.weekNum} Analysis: R ${fmtHrs(wSt.hrs.Reasoning)}h | M ${fmtHrs(wSt.hrs.Maths)}h | E ${fmtHrs(wSt.hrs.English)}h | GA ${fmtHrs(wSt.hrs.GA)}h`
+      });
+    });
+
+    const mSum = mStats.totalHrs || 1;
+    lines.push({
+      type: 'analysis',
+      text: `${mo.name} Overall Analysis: R ${Math.round((mStats.hrs.Reasoning / mSum) * 100)}% (${fmtHrs(mStats.hrs.Reasoning)}h) | M ${Math.round((mStats.hrs.Maths / mSum) * 100)}% (${fmtHrs(mStats.hrs.Maths)}h) | E ${Math.round((mStats.hrs.English / mSum) * 100)}% (${fmtHrs(mStats.hrs.English)}h) | Total ${fmtHrs(mStats.totalHrs)}h | Mocks ${mStats.totalMocks}`
+    });
+  });
+
+  const overallTotal = overallReason + overallMaths + overallEng + overallGa;
+  lines.unshift({
+    type: 'analysis',
+    text: `Overall — R:${fmtHrs(overallReason)}h | M:${fmtHrs(overallMaths)}h | E:${fmtHrs(overallEng)}h | GA:${fmtHrs(overallGa)}h | Mocks:${overallMocks} | Days:${completedDays} | Total:${fmtHrs(overallTotal)}h`
+  });
+
+  if (window.Android && typeof window.Android.saveReportPdf === 'function') {
+    window.Android.saveReportPdf(`MISSION BANK 2027 — ${kind.toUpperCase()} Report`, JSON.stringify(lines), fileName);
+    return;
+  }
+
   closePdfPrintLayer();
   document.body.insertAdjacentHTML('beforeend', buildPdfReportHtml(kind));
-  const fileName = `${(getActiveUserName() || 'Study_Tracker').replace(/[^a-zA-Z0-9_-]+/g, '_')}_${kind}.pdf`;
-  setTimeout(() => {
-    if (window.Android && typeof window.Android.printPdf === 'function') {
-      window.Android.printPdf();
-      return;
-    }
-    try {
-      window.print();
-    } catch (e) {
-      const txt = document.getElementById('pdfPrintLayer')?.innerText || '';
-      if (window.Android && typeof window.Android.savePdfBase64 === 'function') {
-        window.Android.savePdfBase64(btoa(unescape(encodeURIComponent(txt))), fileName);
-      } else {
-        downloadPdfBlob(new Blob([txt], { type: 'text/plain' }), fileName.replace(/\.pdf$/, '.txt'));
-      }
-    }
-  }, 150);
+  setTimeout(() => window.print(), 150);
 }
 
 function todayISO() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; }
