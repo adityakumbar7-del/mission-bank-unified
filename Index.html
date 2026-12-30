@@ -1489,7 +1489,11 @@ function render() {
 /* Timer */
 let mode = 'stopwatch', selectedSection = 'Reasoning', running = false, rafId = null, startPerf = 0, swElapsedMs = 0, cdSetMs = 20 * 60 * 1000, cdRemainingMs = cdSetMs, cdElapsedMs = 0, hasHoursMode = false;
 let selectMode = false, selectedIds = new Set(), bothSelectMode = false, bothSelectedIds = new Set();
-function openTimerModal() { applyUserName(); renderChips(); renderHistoryActions(); updateDisplays(); renderSummaryAndHistory(); document.getElementById('timerModalPage').classList.add('show'); }
+function openTimerModal() {
+  if (window.syncPendingOverlayLogs) window.syncPendingOverlayLogs();
+  applyUserName(); renderChips(); renderHistoryActions(); updateDisplays(); renderSummaryAndHistory();
+  document.getElementById('timerModalPage').classList.add('show');
+}
 function closeTimerModal() { document.getElementById('timerModalPage').classList.remove('show'); }
 function todayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function fmtClock(ms, showHours = false) {
@@ -1520,8 +1524,37 @@ function renderBothModal() {
   document.getElementById('bothSummaryGrid').innerHTML = TIMER_SECTIONS.map(sec => `<div class="stat-tile"><div class="stat-k">${sec}</div><div class="stat-v">${fmtClock(totals[sec] || 0, (totals[sec] || 0) >= 3600000)}</div></div>`).join('');
   document.getElementById('bothHistoryList').innerHTML = timerLogs.length ? timerLogs.map(x => `<div class="log-item"><div style="flex:1;"><div class="log-sub">${escapeHtml(x.section)} (${escapeHtml(x.mode)})</div><div class="log-meta">${escapeHtml(x.date)} • ${escapeHtml(x.time)}</div></div><div class="log-dur">${fmtClock(x.ms, (x.ms || 0) >= 3600000)}</div></div>`).join('') : `<div class="empty">No logs yet.</div>`;
 }
-function toggleSelectMode() { selectMode = !selectMode; selectedIds.clear(); renderHistoryActions(); renderSummaryAndHistory(); }
-function renderHistoryActions() { document.getElementById('historyActions').innerHTML = `<button class="icon-del-btn" onclick="toggleSelectMode()">✕</button>`; }
+function toggleSelectMode() {
+  selectMode = !selectMode;
+  selectedIds.clear();
+  renderHistoryActions();
+  renderSummaryAndHistory();
+}
+function toggleLogSelect(id) {
+  if (selectedIds.has(id)) selectedIds.delete(id);
+  else selectedIds.add(id);
+  renderHistoryActions();
+  renderSummaryAndHistory();
+}
+function deleteSelectedLogs() {
+  if (!selectedIds.size) return;
+  timerLogs = timerLogs.filter(x => !selectedIds.has(x.id));
+  saveTimerLogs();
+  selectMode = false;
+  selectedIds.clear();
+  renderHistoryActions();
+  renderSummaryAndHistory();
+}
+function renderHistoryActions() {
+  const el = document.getElementById('historyActions');
+  if (!el) return;
+  if (selectMode) {
+    el.innerHTML = `<button class="del-selected-btn" onclick="deleteSelectedLogs()">Delete (${selectedIds.size})</button><button class="cancel-sel-btn" onclick="toggleSelectMode()">Cancel</button>`;
+  } else {
+    el.innerHTML = `<button class="icon-del-btn" onclick="toggleSelectMode()" title="Select to Delete">✕</button>`;
+  }
+}
+
 function updateDisplays(overrideMs) {
   const val = overrideMs !== undefined ? overrideMs : (mode === 'stopwatch' ? swElapsedMs : cdRemainingMs);
   const f = fmtClock(val, mode === 'countdown' && hasHoursMode);
@@ -1535,8 +1568,15 @@ function renderSummaryAndHistory() {
   const totals = { All: 0, Reasoning: 0, Maths: 0, English: 0, GA: 0, Mocks: 0 };
   filtered.forEach(x => { totals.All += x.ms || 0; if (totals[x.section] !== undefined && x.section !== 'All') totals[x.section] += x.ms || 0; });
   document.getElementById('summaryGrid').innerHTML = TIMER_SECTIONS.map(sec => `<div class="stat-tile"><div class="stat-k">${sec}</div><div class="stat-v">${fmtClock(totals[sec] || 0, (totals[sec] || 0) >= 3600000)}</div></div>`).join('');
-  document.getElementById('historyList').innerHTML = filtered.length ? filtered.map(x => `<div class="log-item"><div style="flex:1;"><div class="log-sub">${escapeHtml(x.section)}</div><div class="log-meta">${escapeHtml(x.date)} • ${escapeHtml(x.time)}</div></div><div class="log-dur">${fmtClock(x.ms, (x.ms || 0) >= 3600000)}</div></div>`).join('') : `<div class="empty">No ${mode} logs yet.</div>`;
+  document.getElementById('historyList').innerHTML = filtered.length ? filtered.map(x => {
+    const isSel = selectedIds.has(x.id);
+    return `<div class="log-item ${selectMode ? 'selectable' : ''} ${isSel ? 'selected' : ''}" ${selectMode ? `onclick="toggleLogSelect(${x.id})"` : ''}>` +
+      (selectMode ? `<input type="checkbox" class="log-check" ${isSel ? 'checked' : ''} onclick="event.stopPropagation();toggleLogSelect(${x.id});">` : '') +
+      `<div style="flex:1;"><div class="log-sub">${escapeHtml(x.section)}</div><div class="log-meta">${escapeHtml(x.date)} • ${escapeHtml(x.time)}</div></div>` +
+      `<div class="log-dur">${fmtClock(x.ms, (x.ms || 0) >= 3600000)}</div></div>`;
+  }).join('') : `<div class="empty">No ${mode} logs yet.</div>`;
 }
+
 function activateFloatingMini() { if (window.Android && typeof window.Android.startOverlayTimer === 'function') { window.Android.startOverlayTimer(); return; } document.getElementById('miniOverlay').classList.add('show'); updateDisplays(); }
 function closeMiniOverlay() { if (window.Android && typeof window.Android.stopOverlayTimer === 'function') { window.Android.stopOverlayTimer(); } document.getElementById('miniOverlay').classList.remove('show'); }
 
