@@ -33,7 +33,13 @@ jobs:
           cp AndroidManifest.xml app/src/main/AndroidManifest.xml
           cp MainActivity.kt app/src/main/java/com/aditya/missionbank/MainActivity.kt
           cp OverlayTimerService.kt app/src/main/java/com/aditya/missionbank/OverlayTimerService.kt
-          cp index.html app/src/main/assets/index.html
+
+          if [ -f Index.html ]; then
+            cp Index.html app/src/main/assets/index.html
+          elif [ -f index.html ]; then
+            cp index.html app/src/main/assets/index.html
+          fi
+
           if [ -d res/layout ]; then cp -r res/layout/* app/src/main/res/layout/; fi
 
       - name: Prepare App Icon
