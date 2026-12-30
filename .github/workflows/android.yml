@@ -28,7 +28,16 @@ jobs:
           cp OverlayTimerService.kt app/src/main/java/com/aditya/missionbank/OverlayTimerService.kt
           cp index.html app/src/main/assets/index.html
           if [ -d res/layout ]; then cp -r res/layout/* app/src/main/res/layout/; fi
-
+      - name: Prepare App Icon
+        run: |
+          if [ -f logo.png ]; then
+            for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              mkdir -p "app/src/main/res/$dir"
+              cp logo.png "app/src/main/res/$dir/ic_launcher.png"
+              cp logo.png "app/src/main/res/$dir/ic_launcher_round.png"
+            done
+          fi
+          
       - name: Build APK
         run: |
           gradle wrapper --gradle-version 8.7 --distribution-type bin
