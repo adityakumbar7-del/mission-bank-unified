@@ -46,7 +46,7 @@ class OverlayTimerService : Service() {
     private val ticker = object : Runnable {
         override fun run() {
             tvTime.text = formatTime(currentElapsedMs())
-            handler.postDelayed(this, 100L)
+            handler.postDelayed(this, 33L)
         }
     }
 
@@ -74,7 +74,7 @@ class OverlayTimerService : Service() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(24, 14, 18, 14)
+            setPadding(22, 12, 16, 12)
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#E60B1018"))
                 cornerRadius = 36f
@@ -85,9 +85,9 @@ class OverlayTimerService : Service() {
         tvTime = TextView(this).apply {
             text = "00:00:00"
             setTextColor(Color.parseColor("#34D399"))
-            textSize = 15f
+            textSize = 14f
             typeface = android.graphics.Typeface.MONOSPACE
-            setPadding(0, 0, 16, 0)
+            setPadding(0, 0, 14, 0)
         }
 
         btnToggle = makeBtn("⏸", "#331E3A5F", "#E0F2FE").apply {
@@ -128,9 +128,9 @@ class OverlayTimerService : Service() {
 
         container.addView(tvTime)
         container.addView(btnToggle)
-        container.addView(space(8))
+        container.addView(space(6))
         container.addView(btnReset)
-        container.addView(space(8))
+        container.addView(space(6))
         container.addView(btnClose)
 
         val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -197,7 +197,7 @@ class OverlayTimerService : Service() {
             put("ms", ms)
         }
         arr.put(entry)
-        prefs.edit().putString("pending_logs", arr.toString()).apply()
+        prefs.edit().putString("pending_logs", arr.toString()).commit()
     }
 
     private fun makeBtn(label: String, bgHex: String, fgHex: String): Button {
@@ -208,7 +208,7 @@ class OverlayTimerService : Service() {
             minimumWidth = 0
             minHeight = 0
             minimumHeight = 0
-            setPadding(18, 8, 18, 8)
+            setPadding(16, 8, 16, 8)
             setTextColor(Color.parseColor(fgHex))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor(bgHex))
@@ -222,14 +222,16 @@ class OverlayTimerService : Service() {
     }
 
     private fun formatTime(ms: Long): String {
-        val totalSec = ms / 1000
+        val safe = if (ms < 0) 0L else ms
+        val totalSec = safe / 1000
+        val cs = (safe % 1000) / 10
         val h = totalSec / 3600
         val m = (totalSec % 3600) / 60
         val s = totalSec % 60
         return if (h > 0) {
-            String.format(Locale.getDefault(), "%02d:%02d:%02d", h, m, s)
+            String.format(Locale.getDefault(), "%02d:%02d:%02d:%02d", h, m, s, cs)
         } else {
-            String.format(Locale.getDefault(), "%02d:%02d", m, s)
+            String.format(Locale.getDefault(), "%02d:%02d:%02d", m, s, cs)
         }
     }
 
@@ -240,8 +242,7 @@ class OverlayTimerService : Service() {
                 "Overlay Timer",
                 NotificationManager.IMPORTANCE_LOW
             )
-            val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(channel)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
 
